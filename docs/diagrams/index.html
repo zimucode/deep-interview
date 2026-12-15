@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DeepInterview v0.1 架构图</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --ink: #1f2329;
+      --sub: #646a73;
+      --line: #e5e6eb;
+      --accent: #2563eb;
+      --accent-soft: #e8effd;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", "Segoe UI", system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    header.hero {
+      background: linear-gradient(135deg, #1e3a8a, #2563eb);
+      color: #fff;
+      padding: 32px 24px 28px;
+    }
+    header.hero h1 { margin: 0 0 8px; font-size: 24px; }
+    header.hero p { margin: 0; opacity: 0.88; font-size: 14px; }
+    .layout {
+      display: grid;
+      grid-template-columns: 220px minmax(0, 1fr);
+      gap: 24px;
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+    nav.toc {
+      position: sticky;
+      top: 24px;
+      align-self: start;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    nav.toc .toc-title {
+      font-size: 12px;
+      color: var(--sub);
+      letter-spacing: 0.08em;
+      margin: 0 0 10px;
+      text-transform: uppercase;
+    }
+    nav.toc a {
+      display: block;
+      text-decoration: none;
+      color: var(--ink);
+      font-size: 13px;
+      padding: 7px 10px;
+      border-radius: 8px;
+    }
+    nav.toc a:hover { background: var(--accent-soft); color: var(--accent); }
+    main { display: flex; flex-direction: column; gap: 24px; }
+    section.card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 20px 22px;
+      scroll-margin-top: 24px;
+    }
+    section.card h2 {
+      margin: 0 0 4px;
+      font-size: 17px;
+    }
+    section.card .meta {
+      font-size: 12px;
+      color: var(--sub);
+      margin: 0 0 16px;
+    }
+    section.card .meta code {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      padding: 1px 6px;
+      font-size: 12px;
+    }
+    .diagram {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fff;
+      padding: 12px;
+      overflow-x: auto;
+    }
+    .diagram img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 0 auto;
+    }
+    .links {
+      margin-top: 12px;
+      display: flex;
+      gap: 16px;
+      font-size: 13px;
+    }
+    .links a { color: var(--accent); text-decoration: none; }
+    .links a:hover { text-decoration: underline; }
+    footer.note {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 24px 32px;
+      color: var(--sub);
+      font-size: 12px;
+    }
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: 1fr; }
+      nav.toc { position: static; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <h1>DeepInterview v0.1 系统架构图</h1>
+    <p>依据 <code>docs/system-design.md</code> 整理，涵盖总体架构、领域状态机、核心时序与关键流程。图源文件见同目录 <code>.mmd</code>，矢量图为 <code>.svg</code>，位图为 <code>.png</code>。</p>
+  </header>
+
+  <div class="layout">
+    <nav class="toc">
+      <p class="toc-title">目录</p>
+      <a href="#arch">1. 总体架构图</a>
+      <a href="#session-state">2. 面试会话状态机</a>
+      <a href="#resume-state">3. 简历状态机</a>
+      <a href="#login-seq">4. 登录与会话时序</a>
+      <a href="#resume-flow">5. 简历上传解析流程</a>
+      <a href="#turn-seq">6. 一轮面试交互时序</a>
+      <a href="#report-flow">7. 报告生成流程</a>
+    </nav>
+
+    <main>
+      <section class="card" id="arch">
+        <h2>1. 总体架构图</h2>
+        <p class="meta">对应文档 <code>2.1 架构图</code>　·　浏览器 → Spring Boot 模块化单体 → MySQL / 本地文件 / GitHub OAuth / 模型供应商</p>
+        <div class="diagram"><img src="01-overview-architecture.svg" alt="总体架构图" /></div>
+        <div class="links">
+          <a href="01-overview-architecture.svg" target="_blank">SVG 矢量图</a>
+          <a href="01-overview-architecture.png" target="_blank">PNG 位图</a>
+          <a href="01-overview-architecture.mmd" target="_blank">Mermaid 源码</a>
+        </div>
+      </section>
+
+      <section class="card" id="session-state">
+        <h2>2. 面试会话状态机</h2>
+        <p class="meta">对应文档 <code>4.2 状态机 · SessionStatus</code>　·　从创建、计划、进行、收尾到报告生成的合法迁移</p>
+        <div class="diagram"><img src="02-session-state.svg" alt="面试会话状态机" /></div>
+        <div class="links">
+          <a href="02-session-state.svg" target="_blank">SVG 矢量图</a>
+          <a href="02-session-state.png" target="_blank">PNG 位图</a>
+          <a href="02-session-state.mmd" target="_blank">Mermaid 源码</a>
+        </div>
+      </section>
+
+      <section class="card" id="resume-state">
+        <h2>3. 简历状态机</h2>
+        <p class="meta">对应文档 <code>4.2 状态机 · ResumeStatus</code>　·　解析中 → 草稿 → 确认就绪，失败可重试</p>
+        <div class="diagram"><img src="03-resume-state.svg" alt="简历状态机" /></div>
+        <div class="links">
+          <a href="03-resume-state.svg" target="_blank">SVG 矢量图</a>
+          <a href="03-resume-state.png" target="_blank">PNG 位图</a>
+          <a href="03-resume-state.mmd" target="_blank">Mermaid 源码</a>
+        </div>
+      </section>
+
+      <section class="card" id="login-seq">
+        <h2>4. 登录与会话时序</h2>
+        <p class="meta">对应文档 <code>6.1 登录与会话</code>　·　GitHub OAuth 授权、白名单校验、本地用户查找或创建</p>
+        <div class="diagram"><img src="04-login-sequence.svg" alt="登录时序图" /></div>
+        <div class="links">
+          <a href="04-login-sequence.svg" target="_blank">SVG 矢量图</a>
+          <a href="04-login-sequence.png" target="_blank">PNG 位图</a>
+          <a href="04-login-sequence.mmd" target="_blank">Mermaid 源码</a>
+        </div>
+      </section>
+
+      <section class="card" id="resume-flow">
+        <h2>5. 简历上传解析流程</h2>
+        <p class="meta">对应文档 <code>6.3 简历上传、解析、确认与版本</code>　·　文本提取 → 模型解析 → 用户确认 → 版本管理</p>
+        <div class="diagram"><img src="05-resume-flow.svg" alt="简历流程" /></div>
+        <div class="links">
+          <a href="05-resume-flow.svg" target="_blank">SVG 矢量图</a>
+          <a href="05-resume-flow.png" target="_blank">PNG 位图</a>
+          <a href="05-resume-flow.mmd" target="_blank">Mermaid 源码</a>
+        </div>
+      </section>
+
+      <section class="card" id="turn-seq">
+        <h2>6. 一轮面试交互时序</h2>
+        <p class="meta">对应文档 <code>6.5 一轮面试交互</code>　·　提交回答 → 逐轮评估 → 节奏控制器决策 → 流式生成面试官消息</p>
+        <div class="diagram"><img src="06-interview-turn-sequence.svg" alt="面试交互时序图" /></div>
+        <div class="links">
+          <a href="06-interview-turn-sequence.svg" target="_blank">SVG 矢量图</a>
+          <a href="06-interview-turn-sequence.png" target="_blank">PNG 位图</a>
+          <a href="06-interview-turn-sequence.mmd" target="_blank">Mermaid 源码</a>
+        </div>
+      </section>
+
+      <section class="card" id="report-flow">
+        <h2>7. 报告生成流程</h2>
+        <p class="meta">对应文档 <code>6.8 报告生成</code>　·　持久化任务领取 → 逐题评估 → 汇总报告 → 证据校验，失败退避重试</p>
+        <div class="diagram"><img src="07-report-flow.svg" alt="报告生成流程" /></div>
+        <div class="links">
+          <a href="07-report-flow.svg" target="_blank">SVG 矢量图</a>
+          <a href="07-report-flow.png" target="_blank">PNG 位图</a>
+          <a href="07-report-flow.mmd" target="_blank">Mermaid 源码</a>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="note">
+    说明：图中业务模块、状态与流程均以 <code>docs/system-design.md</code> v0.1 为准；如设计变更，请同步更新同目录 <code>.mmd</code> 源码后重新渲染 SVG/PNG。
+  </footer>
+</body>
+</html>

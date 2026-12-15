@@ -1,0 +1,8 @@
+stateDiagram-v2
+    [*] --> PARSING: 上传或粘贴
+    PARSING --> DRAFT: 解析成功
+    PARSING --> PARSE_FAILED: 解析失败
+    PARSE_FAILED --> PARSING: 重新上传或重试
+    DRAFT --> READY: 用户确认保存
+    READY --> [*]: 删除
+    DRAFT --> [*]: 删除

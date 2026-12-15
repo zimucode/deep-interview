@@ -1,0 +1,17 @@
+sequenceDiagram
+    participant FE as 前端
+    participant SEC as Security 过滤链
+    participant GH as GitHub
+    participant SVC as UserService
+    participant DB as MySQL
+
+    FE->>SEC: GET /oauth2/authorization/github
+    SEC->>GH: 授权请求（scope: read:user）
+    GH-->>SEC: code
+    SEC->>GH: code 换 token + 读取用户信息
+    GH-->>SEC: id, login, name, avatar_url
+    SEC->>SVC: 登录成功回调
+    SVC->>SVC: 白名单校验
+    SVC->>DB: 按 github_user_id 查找或创建用户
+    SVC-->>SEC: 本地用户
+    SEC-->>FE: 建立会话 Cookie，跳转前端

@@ -1,0 +1,9 @@
+flowchart TD
+    A["上传 PDF/DOCX 或粘贴文本"] --> B["保存文件与元数据<br/>状态 PARSING"]
+    B --> C["提取纯文本"]
+    C -->|失败| D["状态 PARSE_FAILED<br/>提示原因，可重试或重新上传"]
+    C -->|成功| E["模型结构化解析<br/>状态 DRAFT"]
+    E --> F["用户查看并修改草稿<br/>项目 / 技术栈 / 成果 / 职责 / 名称"]
+    F --> G["确认保存<br/>写入 confirmed_json，状态 READY"]
+    G --> H["可用于面试"]
+    G --> I["基于该版本创建新版本<br/>parent_id 指向原版本"]

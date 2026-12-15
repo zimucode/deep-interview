@@ -1,0 +1,28 @@
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.session.data.redis.autoconfigure.SessionDataRedisAutoConfiguration
+  datasource:
+    url: jdbc:h2:mem:deepinterview;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  flyway:
+    enabled: false
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/test-schema.sql
+  ai:
+    openai:
+      # 默认用假 Key；设置 AI_API_KEY / AI_BASE_URL / AI_CHAT_MODEL 后可跑真实联通性测试
+      api-key: ${AI_API_KEY:test-key}
+      base-url: ${AI_BASE_URL:https://api.openai.com}
+      chat:
+        model: ${AI_CHAT_MODEL:gpt-4.1-mini}
+app:
+  ai:
+    mode: ${AI_MODE:mock}
+    max-resume-chars: 20000
+  interview:
+    store: memory

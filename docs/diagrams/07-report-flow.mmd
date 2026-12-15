@@ -1,0 +1,9 @@
+flowchart TD
+    A["面试结束 FINISHED"] --> B["写入 report_job<br/>状态 PENDING"]
+    B --> C["定时任务领取<br/>FOR UPDATE SKIP LOCKED"]
+    C --> D["逐题评估<br/>每题一次模型调用"]
+    D --> E["汇总生成整体报告"]
+    E --> F["证据校验与规则修正"]
+    F -->|通过| G["写入 report<br/>状态 SUCCEEDED"]
+    F -->|失败| H["记录错误，按退避重试"]
+    H -->|超过上限| I["状态 FAILED<br/>用户可手动重试"]

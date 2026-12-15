@@ -1,0 +1,24 @@
+sequenceDiagram
+    participant FE as 前端
+    participant API as InterviewController
+    participant SVC as InterviewService
+    participant CTL as PaceController
+    participant EV as TurnEvaluator
+    participant AI as 模型适配层
+    participant DB as MySQL
+
+    FE->>API: POST /interviews/{id}/turns（回答 + clientMessageId）
+    API->>SVC: submitAnswer
+    SVC->>DB: 校验状态、幂等检查、标记 processing
+    SVC->>DB: 保存回答 turn
+    SVC->>EV: evaluate（计划项、评分要点、回答、近期轮次）
+    EV->>AI: 结构化评估请求
+    AI-->>EV: 评估结果 JSON
+    EV->>EV: Schema 校验 + 证据校验
+    EV-->>SVC: 评估结果与信号
+    SVC->>CTL: decide（预算、进度、信号、评估、模型建议）
+    CTL-->>SVC: FOLLOW_UP / NEXT / HINT / WRAP_UP / END
+    SVC->>AI: 生成下一条面试官消息（流式）
+    AI-->>FE: SSE 文本增量
+    SVC->>DB: 保存面试官消息、评估、更新计数与状态
+    SVC-->>FE: SSE 完成事件（轮次、阶段、进度、剩余时间）

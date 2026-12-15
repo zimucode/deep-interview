@@ -1,0 +1,45 @@
+# Build output
+target/
+*.log
+*.tsbuildinfo
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Maven wrapper local state
+.mvn/timing.properties
+
+# IntelliJ IDEA and Eclipse
+.idea/
+*.iml
+*.ipr
+*.iws
+.classpath
+.project
+.settings/
+
+# VS Code personal settings
+.vscode/
+
+# Frontend build output and dependencies
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/.env.local
+frontend/.env.*.local
+frontend/vite.config.js
+frontend/vite.config.d.ts
+
+# Local runtime data
+logs/
+uploads/
+data/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# ai docs
+.ai/

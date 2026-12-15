@@ -1,0 +1,32 @@
+flowchart TD
+    subgraph Client["浏览器"]
+        FE["Next.js 前端<br/>用户中心 / 我的简历 / 面试室 / 报告页"]
+    end
+
+    subgraph App["Spring Boot 应用（模块化单体）"]
+        SEC["Security 过滤链<br/>OAuth2 登录、会话、CSRF、CORS"]
+        API["REST + SSE 接口层<br/>Controller"]
+        MOD["业务模块<br/>user / resume / interview / report"]
+        CTL["面试控制器<br/>状态机 + 节奏与预算"]
+        AI["模型适配层 ai<br/>角色 Prompt + 结构化输出 + Mock"]
+        JOB["任务调度 job<br/>报告生成轮询与重试"]
+        STO["文件存储 storage<br/>头像与简历文件"]
+    end
+
+    DB[("MySQL 8.4<br/>业务数据 + 任务表")]
+    FS[("本地文件目录<br/>uploads/")]
+    GH["GitHub OAuth"]
+    LLM["模型供应商<br/>OpenAI 兼容接口"]
+
+    FE -->|"HTTPS / JSON / SSE"| SEC --> API --> MOD
+    MOD --> CTL
+    MOD --> AI
+    MOD --> STO
+    MOD --> DB
+    CTL --> DB
+    AI --> LLM
+    AI --> DB
+    JOB --> DB
+    JOB --> MOD
+    STO --> FS
+    SEC --> GH

@@ -1,0 +1,16 @@
+stateDiagram-v2
+    [*] --> CREATED
+    CREATED --> PLAN_READY: 计划生成成功
+    CREATED --> PLAN_FAILED: 计划生成失败
+    PLAN_FAILED --> PLAN_READY: 重试生成
+    PLAN_READY --> IN_PROGRESS: 用户开始面试
+    IN_PROGRESS --> WRAPPING_UP: 进入收尾保留时间
+    IN_PROGRESS --> FINISHED: 时长用完 / 题量用完 / 用户结束
+    WRAPPING_UP --> FINISHED: 收尾完成
+    IN_PROGRESS --> ABORTED: 异常中断
+    FINISHED --> REPORTING: 创建报告任务
+    REPORTING --> REPORTED: 报告生成成功
+    REPORTING --> REPORT_FAILED: 报告生成失败
+    REPORT_FAILED --> REPORTING: 用户或任务重试
+    REPORTED --> [*]
+    ABORTED --> [*]

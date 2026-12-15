@@ -1,0 +1,106 @@
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+
+spring:
+  application:
+    name: deepinterview
+
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/deepinterview?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false}
+    username: ${DB_USERNAME:deepinterview}
+    password: ${DB_PASSWORD:deepinterview}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+
+  flyway:
+    enabled: ${FLYWAY_ENABLED:true}
+    # 如果数据库是通过 sql/init.sql 手动建表的（没有 Flyway 历史表），
+    # 自动把现有结构登记为基线版本 2，避免 "Found non-empty schema(s)" 启动失败；
+    # 空数据库仍会正常执行 V1、V2。后续新增迁移从 V3 开始。
+    baseline-on-migrate: ${FLYWAY_BASELINE_ON_MIGRATE:true}
+    baseline-version: ${FLYWAY_BASELINE_VERSION:2}
+    locations: classpath:db/migration
+
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DATABASE:0}
+      timeout: 3s
+      connect-timeout: 3s
+
+  session:
+    timeout: 12h
+    data:
+      redis:
+        namespace: ${REDIS_SESSION_NAMESPACE:deepinterview:session}
+        flush-mode: on-save
+        repository-type: default
+        configure-action: none
+        save-mode: on-set-attribute
+
+  cache:
+    type: redis
+    redis:
+      time-to-live: ${REDIS_CACHE_TTL:30m}
+      cache-null-values: false
+      key-prefix: "deepinterview:cache:"
+      use-key-prefix: true
+
+  ai:
+    openai:
+      api-key: ${AI_API_KEY:not-configured}
+      base-url: ${AI_BASE_URL:https://api.openai.com}
+      chat:
+        model: ${AI_CHAT_MODEL:gpt-4.1-mini}
+        options:
+          temperature: ${AI_TEMPERATURE:0.2}
+          max-tokens: ${AI_MAX_TOKENS:4096}
+
+mybatis:
+  mapper-locations: classpath*:mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    default-statement-timeout: 30
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+app:
+  frontend-url: ${FRONTEND_URL:http://localhost:3000}
+  ai:
+    # real = 调用真实模型；mock = 使用固定数据（无密钥演示与测试）
+    mode: ${AI_MODE:real}
+    temperature: ${AI_TEMPERATURE:0.2}
+    max-tokens: ${AI_MAX_TOKENS:4096}
+    # 送入模型的简历内容最大字符数，超出部分截断
+    max-resume-chars: ${AI_MAX_RESUME_CHARS:20000}
+  storage:
+    # 头像、简历等上传文件的本地存储目录（相对路径相对于启动后端时的工作目录）
+    dir: ${APP_STORAGE_DIR:uploads}
+  resume:
+    # 简历文件大小上限
+    max-file-size: ${RESUME_MAX_FILE_SIZE:5MB}
+    # 普通用户简历数量上限（含所有版本的简历）
+    max-per-user: ${RESUME_MAX_PER_USER:10}
+  interview:
+    # 活动态存储：redis（生产）/ memory（仅测试）
+    store: ${INTERVIEW_STORE:redis}
+    # 单场面试的安全上限（不是时间限制）
+    max-model-calls: ${INTERVIEW_MAX_MODEL_CALLS:80}
+    max-tokens: ${INTERVIEW_MAX_TOKENS:150000}
