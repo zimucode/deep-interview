@@ -31,7 +31,8 @@ public class ModelCallRecorder {
         try {
             modelCallMapper.insert(new ModelCall(null, userId, sessionId, request.purpose().name(),
                     response.provider(), response.model(), request.promptVersion(),
-                    response.requestTokens(), response.responseTokens(), (int) response.latencyMs(),
+                    tokens(response.requestTokens()), tokens(response.responseTokens()),
+                    (int) response.latencyMs(),
                     estimateCost(response), "SUCCEEDED", null, null));
         } catch (RuntimeException e) {
             // 记录失败不能影响主流程
@@ -47,11 +48,16 @@ public class ModelCallRecorder {
                               long latencyMs, String errorMessage) {
         try {
             modelCallMapper.insert(new ModelCall(null, userId, sessionId, request.purpose().name(),
-                    provider, model, request.promptVersion(), null, null, (int) latencyMs,
+                    provider, model, request.promptVersion(), 0, 0, (int) latencyMs,
                     null, "FAILED", truncate(errorMessage), null));
         } catch (RuntimeException e) {
             log.warn("写入模型调用记录失败: {}", e.getMessage());
         }
+    }
+
+    /** token 数列 NOT NULL：供应商未返回 usage 或调用失败时记 0。 */
+    private static int tokens(Integer value) {
+        return value == null ? 0 : value;
     }
 
     /**

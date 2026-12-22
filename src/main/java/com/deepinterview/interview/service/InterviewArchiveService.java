@@ -6,13 +6,19 @@ import com.deepinterview.interview.mapper.InterviewPlanItemRecord;
 import com.deepinterview.interview.mapper.InterviewSessionRecord;
 import com.deepinterview.interview.mapper.InterviewTurnRecord;
 import com.deepinterview.interview.mapper.TurnEvaluationRecord;
+import com.deepinterview.common.event.InterviewArchivedEvent;
+import com.deepinterview.common.event.InterviewDeletedEvent;
+import com.deepinterview.review.mapper.KnowledgeAssessmentMapper;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -24,10 +30,16 @@ public class InterviewArchiveService {
 
     private final InterviewArchiveMapper mapper;
     private final ObjectMapper objectMapper;
+    private final ApplicationEventPublisher eventPublisher;
+    private final KnowledgeAssessmentMapper knowledgeAssessmentMapper;
 
-    public InterviewArchiveService(InterviewArchiveMapper mapper, ObjectMapper objectMapper) {
+    public InterviewArchiveService(InterviewArchiveMapper mapper, ObjectMapper objectMapper,
+                                   ApplicationEventPublisher eventPublisher,
+                                   KnowledgeAssessmentMapper knowledgeAssessmentMapper) {
         this.mapper = mapper;
         this.objectMapper = objectMapper;
+        this.eventPublisher = eventPublisher;
+        this.knowledgeAssessmentMapper = knowledgeAssessmentMapper;
     }
 
     /**
@@ -42,7 +54,7 @@ public class InterviewArchiveService {
         LocalDateTime updatedAt = state.endedAt != null ? state.endedAt : now;
         String snapshotJson = snapshotJson(state);
         InterviewSessionRecord session = new InterviewSessionRecord(
-                state.sessionId, state.userId, state.resumeId, state.direction, state.difficulty,
+                state.sessionId, state.userId, state.resumeId, state.skillTreeId, state.direction, state.difficulty,
                 state.status == null ? "FINISHED" : state.status.name(),
                 state.phase == null ? null : state.phase.name(),
                 writeJson(state.budget), state.startedAt, state.endedAt,
@@ -58,7 +70,7 @@ public class InterviewArchiveService {
                     item.phase, item.sourceType, item.sourceRef, item.questionIntent,
                     writeJson(item.rubric), item.expectedSeconds, item.maxFollowUp,
                     item.status == null ? "PENDING" : item.status.name(),
-                    item.module, item.knowledgePoint, item.difficulty, item.allowFollowUp,
+                    item.module, item.knowledgePoint, item.knowledgeNodeId, item.difficulty, item.allowFollowUp,
                     writeJson(item.followUpPool)));
             Long planId = mapper.lastInsertId();
             if (planId != null) {
@@ -93,6 +105,7 @@ public class InterviewArchiveService {
                     evaluation.createdAt == null ? now : evaluation.createdAt,
                     evaluation.score, evaluation.actionTaken));
         }
+        eventPublisher.publishEvent(new InterviewArchivedEvent(state.userId, state.sessionId));
     }
 
     private String snapshotJson(InterviewState state) {
@@ -120,12 +133,35 @@ public class InterviewArchiveService {
         if (record == null) {
             return false;
         }
+        // 证据随报告级联删除；先记下受影响节点，提交后重算掌握度。
+        List<Long> nodeIds = knowledgeAssessmentMapper.findNodeIdsBySessionId(sessionId);
         mapper.clearModelCallSession(sessionId);
-        return mapper.deleteSessionByIdAndUserId(sessionId, userId) > 0;
+        boolean deleted = mapper.deleteSessionByIdAndUserId(sessionId, userId) > 0;
+        if (deleted && !nodeIds.isEmpty()) {
+            InterviewDeletedEvent event = new InterviewDeletedEvent(userId, sessionId, nodeIds);
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        eventPublisher.publishEvent(event);
+                    }
+                });
+            } else {
+                eventPublisher.publishEvent(event);
+            }
+        }
+        return deleted;
     }
 
     public InterviewSessionRecord find(Long userId, Long sessionId) {
         return mapper.findSessionByIdAndUserId(sessionId, userId);
+    }
+
+    /**
+     * 按 id 读取归档会话（报告任务内部使用，不做用户过滤；报告接口另有归属校验）。
+     */
+    public InterviewSessionRecord findById(Long sessionId) {
+        return mapper.findSessionById(sessionId);
     }
 
     public List<InterviewSessionRecord> list(Long userId) {
@@ -138,6 +174,20 @@ public class InterviewArchiveService {
 
     public List<InterviewTurnRecord> turns(Long sessionId) {
         return mapper.findTurnsBySessionId(sessionId);
+    }
+
+    /**
+     * 该场面试的逐轮评估（报告模块只读使用）。
+     */
+    public List<TurnEvaluationRecord> evaluations(Long sessionId) {
+        return mapper.findEvaluationsBySessionId(sessionId);
+    }
+
+    /**
+     * 已归档的会话 id（报告模块补偿扫描用：找出还没有报告的面试）。
+     */
+    public List<Long> archivedSessionIds() {
+        return mapper.findArchivedSessionIds();
     }
 
     public String resumeName(InterviewSessionRecord record) {

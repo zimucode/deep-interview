@@ -17,6 +17,7 @@ public record InterviewPlanItemRecord(
         String status,
         String module,
         String knowledgePoint,
+        Long knowledgeNodeId,
         Integer difficulty,
         Boolean allowFollowUp,
         String followUpPoolJson) {

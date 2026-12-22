@@ -2,18 +2,23 @@
 import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 
+import { useConfirmDialogStore } from "@/stores/confirmDialog";
 import { useInterviewStore } from "@/stores/interviews";
 import { useResumeStore } from "@/stores/resumes";
+import { useSkillTreeStore } from "@/stores/skillTrees";
 import { formatDateTime, formatElapsed, interviewPhaseText, interviewStatusText } from "@/utils/interview";
 
 const store = useInterviewStore();
+const confirmDialog = useConfirmDialogStore();
 const resumeStore = useResumeStore();
+const skillTreeStore = useSkillTreeStore();
 const router = useRouter();
 
 const initializing = ref(true);
 const direction = ref("");
 const difficulty = ref("");
 const resumeId = ref<number | null>(null);
+const skillTreeId = ref<number | null>(null);
 const localError = ref("");
 
 function timeOf(value: string | null): number {
@@ -36,7 +41,7 @@ const selectedDifficultyOption = computed(
 );
 
 const displayError = computed(
-  () => localError.value || store.errorMessage || resumeStore.errorMessage || "",
+  () => localError.value || store.errorMessage || resumeStore.errorMessage || skillTreeStore.errorMessage || "",
 );
 
 const canStart = computed(
@@ -67,7 +72,7 @@ async function initialize(): Promise<void> {
   localError.value = "";
   store.clearError();
   initializing.value = true;
-  await Promise.all([store.loadOptions(), store.loadList(), resumeStore.load()]);
+  await Promise.all([store.loadOptions(), store.loadList(), resumeStore.load(), skillTreeStore.loadList()]);
   const options = store.options;
   if (options) {
     if (!options.directions.some((item) => item.value === direction.value)) {
@@ -82,6 +87,10 @@ async function initialize(): Promise<void> {
   }
   if (resumeId.value === null || !readyResumes.value.some((item) => item.id === resumeId.value)) {
     resumeId.value = readyResumes.value[0]?.id ?? null;
+  }
+  if (skillTreeId.value === null || !skillTreeStore.trees.some((item) => item.id === skillTreeId.value)) {
+    // 默认绑定第一棵可用树（内置 Java 后端树）
+    skillTreeId.value = skillTreeStore.trees[0]?.id ?? null;
   }
   initializing.value = false;
 }
@@ -104,6 +113,7 @@ async function startCreate(): Promise<void> {
     resumeId: resumeId.value,
     direction: direction.value,
     difficulty: difficulty.value,
+    skillTreeId: skillTreeId.value,
   });
   if (created) {
     await router.push({ name: "interview-detail", params: { id: String(created.id) } });
@@ -118,11 +128,14 @@ async function refresh(): Promise<void> {
 
 async function removeInterview(id: number, label: string, status: string): Promise<void> {
   const extra = status === "IN_PROGRESS"
-    ? "\n这是一场进行中的面试，删除后无法恢复，已作答的内容也会一并清除。"
+    ? "这是一场进行中的面试，删除后无法恢复，已作答的内容也会一并清除。"
     : "";
-  const confirmed = window.confirm(
-    `确定删除这条「${label}」面试记录吗？\n删除后不可恢复。${extra}`,
-  );
+  const confirmed = await confirmDialog.open({
+    title: `删除「${label}」面试记录？`,
+    message: `删除后不可恢复。${extra ? `\n${extra}` : ""}`,
+    confirmText: "删除",
+    danger: true,
+  });
   if (!confirmed) {
     return;
   }
@@ -194,6 +207,22 @@ onMounted(() => {
               去「我的简历」确认一版 →
             </RouterLink>
           </div>
+        </div>
+
+        <div class="field">
+          <label for="interview-skill-tree">知识树</label>
+          <select
+            id="interview-skill-tree"
+            v-model.number="skillTreeId"
+            class="input"
+            :disabled="initializing"
+          >
+            <option v-for="item in skillTreeStore.trees" :key="item.id" :value="item.id">
+              {{ item.name }}（{{ item.leafCount }} 个知识点）
+            </option>
+            <option :value="null">不绑定知识树（旧版出题）</option>
+          </select>
+          <p class="muted field-tip">绑定后基础题从树内候选池抽取，报告可关联知识点掌握度。</p>
         </div>
       </div>
 
@@ -353,6 +382,11 @@ p {
   display: grid;
   gap: 16px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.field-tip {
+  font-size: 12px;
+  margin: 4px 0 0;
 }
 
 .empty-resume {

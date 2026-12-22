@@ -1,7 +1,7 @@
 # DeepInterview 开发进度
 
-> 更新时间：2026-12-15  
-> 当前阶段：v0.1 开发中——用户中心、我的简历已完成；模拟面试前后端初版已实现，等待真实环境/浏览器手动验证与报告分析。
+> 更新时间：2026-12-17  
+> 当前阶段：v0.1 开发中——用户中心、我的简历已完成；模拟面试与报告分析初版已实现；个人模型接入（多供应商）初版已实现，等待真实环境/浏览器手动验证与后续知识树。
 > 待办事项统一维护在 [todo.md](todo.md)。
 
 ## 1. 总体进度
@@ -16,10 +16,11 @@
 | 用户中心：头像上传 | ✅ 已完成 | PNG/JPG/WebP 上传、预览确认、替换、读取、恢复默认；本地存储 + `stored_file` 元数据 |
 | Redis 会话与缓存 | ✅ 已完成 | Spring Session Redis 存储登录 Session；Spring Cache 使用 Redis |
 | 我的简历 | ✅ 主要完成 | 上传（PDF/DOCX/粘贴文本）、**布局感知提取**、章节识别与预填、**AI 结构化解析**、草稿编辑、确认、**各版本直接修改（含可用版本）**、复制新版本、删除；普通用户最多 10 份 |
-| 模拟面试 | 🟡 前后端初版 | 选项/异步计划/简历快照/状态机/SSE 回答/评估决策/追问上限/素养提前结束/Redis 活动态 + MySQL 归档已实现；前端配置页 + 面试室 + SSE 消费已实现；未在真实 MySQL+Redis+真实模型上验证 |
-| 报告分析 | ⬜ 未开始 | 目前仅有前端占位页面 |
+| 模拟面试 | 🟡 前后端初版 | 选项/异步计划/简历快照/状态机/SSE 回答/评估决策/追问上限/素养提前结束/Redis 活动态 + MySQL 归档已实现；**评估升 interview.eval.v2（rubricHits 逐点命中，写 hit/missed 两列）**；**创建可选知识树（V9），计划升 interview.plan.v2：候选池出题 + knowledgePointCode 校验绑定 knowledge_node_id**；前端配置页含选树 + 面试室 + SSE 消费；未在真实 MySQL+Redis+真实模型上验证 |
+| 报告分析 | 🟡 初版 + 聚合路径 | 后端：逐题分析 → 汇总的持久任务、服务端证据校验、`report`/`report_job`/`report_job_step` 三表、报告接口与补偿扫描；**评估全部为 v2 时走聚合路径：`EvaluationAggregator` 纯 Java 聚合命中/漏报/证据 → 批量表达 1 次 → 汇总 1 次（`question-batch` 步骤缓存），v1 回退旧逐题路径**；报告成功后生成知识证据并重算掌握度；详情含 knowledge 区块。前端：报告历史页 + 详情页（文字描述版）。**未在真实 MySQL + 真实模型下验证；PDF 导出待做** |
 | AI 模型接入 | ✅ 已接入简历解析、面试计划/评估/面试官 | `AiClient` 增加 `stream`；`MockAiClient` 按 purpose 返回模拟面试 JSON/文本；DeepSeek-Flash（MiniMax）简历解析真实调用已跑通；`model_call` 记录用量 |
-| 复习提醒 | ⬜ 未开始 | 已移出 v0.1 范围，列入后续版本 |
+| 个人模型接入（多供应商） | 🟡 初版已实现 | 个人中心供应商卡片墙（7 个预置 + 自定义）、AES-GCM 加密入库、5 个接口、`AiClientRouter` 全站路由、入口前置校验（简历解析/创建面试/计划重试/开始面试/报告补建与重试）；Mock + H2 自动化通过，未在真实 MySQL / 真实模型下验证 |
+| 知识（专业知识 + 知识复习合并页） | 🟡 前后端初版 | V8 `skill_tree`/`knowledge_node` + 内置 Java 后端树（12 模块 100 知识点）；`GET /skill-trees`、`GET /skill-trees/{id}`；V10 掌握度两表 + 证据/掌握度服务 + 复习接口（`/review/overview`、`/review/nodes/{id}`）。前端合并为单页 `/knowledge`（导航「专业知识」，与其他导航项统一为四个字）：知识地图视图（模块侧边栏 + 节点浏览）/ 掌握度复习视图（覆盖度统计 + 模块卡片网格，节点按风险排序）切换；统一节点弹窗（别名 + 动态字段 + 掌握度 + 证据来源跳报告）；旧 `/review` 重定向到 `/knowledge?tab=review`；typecheck 通过；**待真实环境手动验证**；AI 生成自定义树待做 |
 | Git / CI / 部署 | ⬜ 未开始 | 尚未 `git init`，无 GitHub Actions、Docker 镜像、线上部署 |
 
 ## 2. 当前可运行的功能
@@ -59,7 +60,15 @@
 | POST | `/api/v1/interviews/{id}/hint` | ✅ | 每题最多一次提示，重复返回 409 |
 | POST | `/api/v1/interviews/{id}/skip` | ✅ | 跳过当前主问题并推进到下一题 |
 | POST | `/api/v1/interviews/{id}/finish` | ✅ | 用户主动结束并归档 MySQL |
-| DELETE | `/api/v1/interviews/{id}` | ✅ | 删除进行中的 Redis 活动态或已归档记录 |
+| DELETE | `/api/v1/interviews/{id}` | ✅ | 删除进行中的 Redis 活动态或已归档记录（同时级联清理报告与任务） |
+| GET | `/api/v1/reports` | ✅ | 报告历史列表：本人已结束面试 + 报告状态、完整性说明、是否可重试 |
+| GET | `/api/v1/reports/{sessionId}` | ✅ | 报告详情：整体摘要、技术四维、职业行为观察、逐题分析、优先改进项、证据引用；无报告时补建任务 |
+| POST | `/api/v1/reports/{sessionId}/retry` | ✅ | 报告生成失败后重试（202），复用同一条任务 |
+| GET | `/api/v1/ai-providers` | ✅ | 本人模型接入配置列表：provider/baseUrl/model/status/isActive/lastTestedAt/hasKey，不含 Key |
+| PUT | `/api/v1/ai-providers/{provider}` | ✅ | upsert 模型配置；编辑时 `apiKey` 为空沿用旧密文，新建时必填；保存后 status=`UNVERIFIED` |
+| DELETE | `/api/v1/ai-providers/{provider}` | ✅ | 删除配置；删除默认时自动把最近更新的一条顺延为默认 |
+| POST | `/api/v1/ai-providers/{provider}/test` | ✅ | 探活调用（`CONFIG_TEST`，system「回复 ok」，maxTokens=8）并写 `model_call`；成功 `CONNECTED`、失败 `FAILED` 并返回脱敏摘要 |
+| POST | `/api/v1/ai-providers/{provider}/activate` | ✅ | 事务内锁用户行并清空本人其他默认后设为默认 |
 
 ### 2.2 已实现的业务规则
 
@@ -82,6 +91,10 @@
 - 面试活动态（计划/轮次/评估/进度）只存 Redis，结束后一次事务归档 MySQL 四张表；`started_at`/`ended_at`/`elapsed_seconds` 记录用时，只展示不计时判断。
 - 面试创建时深拷贝 `READY` 简历的 `confirmed` 内容作为快照，之后修改/删除简历不影响已创建/已归档面试。
 - 面试创建、会话 id、计划/归档写入 `model_call` 记录；V5 迁移新增归档字段并移除 `model_call.session_id` 外键（活动期间即可实时写调用记录）。
+- 个人模型接入：7 个预置供应商 + 自定义；每用户每供应商一条配置；保存后未测试/修改后为 `UNVERIFIED`、测试通过为 `CONNECTED`、失败为 `FAILED`；`is_active` 每用户至多一个，由事务 + 用户行锁保证，删除默认后顺延最近更新的一条。
+- 用户级 API Key 用 AES-GCM 加密入库（base64(iv+密文)），主密钥 `AI_CONFIG_MASTER_KEY` 仅从环境变量读取；响应只返回 `hasKey`，编辑留空沿用旧密文。缺少/错误主密钥返回明确 ProblemDetail（503）。
+- 模型调用路由优先级：`AI_MODE=mock` 的 MockAiClient > 用户默认供应商（按 `id+updated_at` 缓存 ChatClient）> 应用级 `AiClient` 可选回落。简历解析、面试出题/评估、报告均已改走 `AiClientRouter`。
+- 异步模型入口前置校验：`POST /resumes/{id}/parse`、`POST /interviews`（含 `POST /interviews/{id}/plan` 重试）、`POST /reports/{sessionId}/retry`（及无报告时补建任务的入口）在无任何可用模型时返回 409 ProblemDetail，提示「请先在个人中心接入模型」。
 
 ### 2.3 前端页面
 
@@ -89,7 +102,7 @@
 |---|---|---|
 | 登录 / 注册页 `/login` | ✅ | 邮箱 + 密码表单，支持登录与注册切换、错误提示 |
 | 总览页 `/` | ✅ 基础 | 已登录首页，四个模块入口卡片 |
-| 用户中心 `/profile` | ✅ 已完成 | 头像预览/上传/替换/恢复默认、显示名与简介编辑、账号信息 |
+| 用户中心 `/profile` | ✅ 已完成 | 头像预览/上传/替换/恢复默认、显示名与简介编辑、账号信息；**模型接入卡片墙**（7 个预置 + 自定义、添加/编辑弹窗、状态与默认徽标、测试/设为默认/删除、Key 不回显） |
 | 我的简历 `/resumes` | ✅ 已完成 | 列表 + 上传（文件/粘贴文本）+ 状态标签 + 用量（已用/上限）+ 删除 + 复制新版本；到达上限时禁用上传/复制并提示 |
 | 简历详情 `/resumes/:id` | ✅ 已完成 | 左原文右结构化表单，章节面板，**AI 解析按钮 + 解析中状态轮询**，所有版本均可编辑；可用版本显示「保存修改」，草稿版本显示「保存草稿 / 确认保存」 |
 | 模拟面试 `/interviews` | ✅ 初版 | 方向/难度/READY 简历选择、题量与配比预览、面试记录列表（进行中/已结束）；创建接口后进入详情页 |
@@ -104,7 +117,7 @@
 ### 2.4 数据与 Redis
 
 - `app_user` 表：`id`、`email`（唯一）、`password_hash`、`display_name`、`bio`、`avatar_file_key`、时间字段；
-- Flyway 脚本：`V1__create_app_user.sql`、`V2__create_core_tables.sql`、`V3__add_resume_parse_error.sql`、`V4__add_resume_sections.sql`、`V5__extend_interview_archive.sql`；
+- Flyway 脚本：`V1__create_app_user.sql` 至 `V7__add_user_ai_provider.sql`（V6 新增 `report_job_step`；V7 新增 `user_ai_provider`）；
 - MySQL 建库建表脚本位于 `sql/init.sql`；Flyway 迁移脚本为 `V1__create_app_user.sql`、`V2__create_core_tables.sql`；运行环境统一使用 MySQL（自动化测试仍使用 H2 内存库，仅限测试）；
 - 登录 Session 存 Redis：默认 `127.0.0.1:6379`，键前缀 `deepinterview:session:`，Session 超时 12 小时；
 - 通用缓存使用 Redis：前缀 `deepinterview:cache:`，默认 TTL 30 分钟（目前尚无具体 `@Cacheable` 业务缓存）。
@@ -129,7 +142,18 @@
 
 ### 4.1 已通过
 
-- 后端 `.\mvnw.cmd test`：**上次验证 63 个测试，0 失败**（其中 1 个真实模型联通性测试在未设置 `AI_API_KEY` 环境变量时跳过）；本轮新增删除权限/CSRF 用例 `deleteRequiresOwnerAndCsrf`，待下次全量运行确认，覆盖：
+- 后端 `.\mvnw.cmd test`（2026-12-17，个人模型接入交付后）：**87 个测试，0 失败，1 skipped**（`SpringAiClientLiveTest` 在未设置 `AI_API_KEY` 环境变量时跳过）；本轮新增个人模型接入 17 个用例，覆盖：
+  - 加密解密往返、错误主密钥/损坏密文解密失败、缺失或非法主密钥提示且不泄露 Key；
+  - upsert 留空 Key 沿用旧密文、保存后状态重置 `UNVERIFIED`、Mock 测试连接写 `CONFIG_TEST` 的 `model_call`；
+  - `is_active` 全用户唯一、默认顺延到最近更新配置、删除默认后自动顺延、非默认删除不影响默认；
+  - DTO 序列化与列表响应不包含明文/密文/encryptedApiKey 字段、归属隔离与未登录 401；
+  - `AiClientRouter` 三级优先级（mock > 用户默认 > 应用级）、`requireConfigured` 的 mock 放行/应用级 Key 放行/用户默认放行/无配置引导；
+  - real 模式缺少 `AI_CONFIG_MASTER_KEY` 时保存与测试连接返回 503 ProblemDetail；
+  - 无个人配置且无应用级 Key 时，简历解析、创建面试、手动重试报告三个入口都返回 409 引导，且不启动任务。
+  - 其他既有测试（用户、简历、面试、报告等）继续全绿。
+- 前端 `pnpm typecheck`（`vue-tsc --build`）通过（Exit 0）；未跑 `pnpm lint` / `pnpm build`。
+- 个人模型接入使用 H2 + Mock AI 验证；没有在浏览器手动点击卡片墙，也没有连接任何真实供应商进行探活。
+- 此前验证记录（保留）：后端 63/70 测试阶段、真实 MySQL 8.0.29 上的简历与面试初版验证见下方各条。
   - Spring 上下文启动、Redis CacheManager 生效；
   - 健康检查公开访问；
   - 邮箱注册成功、重复邮箱 409、邮箱/密码校验 400；
@@ -188,13 +212,17 @@
 - 真实模型在长时间/高并发下的表现与限流（目前只做了单次顺序调用验证）；
 - 生产 HTTPS、反向代理、跨域 CSRF 场景；
 - 邮箱验证码、找回密码（尚未实现）。
-- 模拟面试前端尚待浏览器手动验证（配置 → 计划 → 开始 → SSE 流式 → 提示/跳过/结束 → 报告占位动画）；且模拟面试尚未做真实 MySQL+Redis 的端到端验证（V5 迁移、Redis 活动态、SSE 网络流式、真实模型计划/评估/发言）。
+- 模拟面试前端尚待浏览器手动验证（配置 → 计划 → 开始 → SSE 流式 → 提示/跳过/结束 → 报告状态）；且模拟面试尚未做真实 MySQL+Redis 的端到端验证（V5 迁移、Redis 活动态、SSE 网络流式、真实模型计划/评估/发言）。
+- **报告分析初版尚未在真实环境验证**：V6 迁移（`report_job_step`）未在真实 MySQL 执行；报告的逐题分析与汇总只跑过 Mock AI；真实模型下的证据校验命中率、报告质量、生成耗时都未实测；PDF 导出未实现。
+- 报告生成任务的「领取租约」只做了进程内判断（`status=PENDING` 原子更新 + 版本号），未做多实例压力验证；`SKIP LOCKED` 尚未使用（H2 测试环境不验证真行锁）。
+- **个人模型接入 1.1 尚未真实验证**：`V7__add_user_ai_provider.sql` 未在真实 MySQL 执行；`AiClientRouter` / `UserAiClientFactory` 构造出的真实 ChatClient 未对任何真实供应商发起过请求；各供应商的 `max_tokens` 上限、模型名示例、Base URL 兼容性待实测；卡片墙和弹窗未在浏览器手动验证。
+- 本轮在 Mock 模式下验证测试连接（`model_call` 的 provider/model 为 mock-model）；未验证真实模型的 `CONNECTED/FAILED` 状态转换，也未验证应用级 Key 兜底的真实调用。
 
 ## 5. 已知问题与技术债
 
 1. **Redis 版本较老**：3.2.100 已停止维护，基础 Session 读写已验证可用；部署到 Linux 时建议换 Redis 7.x/8.x，并加密码、只监听内网。
 2. **Redis 启动方式**：本机 Windows 服务启动失败（需要管理员权限），目前是手动启动 `redis-server.exe` 进程；重启电脑后需重新启动 Redis。
-3. **运行环境只使用 MySQL**：本机 `D:\Dev\Redis-windows-x64-3.2.100` 的 Redis 以及本机 MySQL 需要先启动；手动执行 `sql/init.sql` 后，应用启动时 Flyway 会自动把已有表基线化为版本 2，再自动应用 V3 至 V5。
+3. **运行环境只使用 MySQL**：本机 `D:\Dev\Redis-windows-x64-3.2.100` 的 Redis 以及本机 MySQL 需要先启动；手动执行 `sql/init.sql` 后，应用启动时 Flyway 会自动把已有表基线化为版本 2，再自动应用 V3 至 V7。
 4. **数据库迁移脚本是开发期版本**：`V1__create_app_user.sql` 已从 GitHub 字段改为邮箱 + 密码字段；如果曾在真实 MySQL 上执行过旧版脚本，需要清库重新初始化。
 5. **WebP 仅校验文件头与大小**：JDK 自带 ImageIO 不解码 WebP，PNG/JPEG 会额外解码校验内容与尺寸；WebP 暂不做像素尺寸校验。
 6. **简历有两种解析结果**：规则预填（自动，确定性）与 AI 解析（手动点按钮触发、异步）。AI 解析会**覆盖当前草稿**，落库前仍需用户确认；解析失败时保留规则预填，不丢失内容。
@@ -212,14 +240,22 @@
 18. **模拟面试为前后端初版**：浏览器页面、真实模型、Redis 活动态未实测；`POST /interviews/{id}/plan` 失败重试、计划生成失败分支、SSE 断线恢复尚无自动化用例；`maxModelCalls`/`maxTokens` 只写入 budget 并记录调用，尚未在超限时强制收尾。
 19. **requirements.md / system-design.md 的时间预算旧条款未同步**：当前实现按《interview-development-plan.md》的按大纲流程（无时间上限）；文档里的 15/30/45 时长表、WRAPPING_UP/TIME_UP、按时间预算逻辑已过时，需同步修订。
 20. **V5 迁移尚未在真实 MySQL 上执行**：测试库已补面试四张表；部署升级时会自动跑 V5（含删除 model_call.session_id 外键）。
+21. **报告分析为初版（文字描述）**：报告内容是结构化 JSON，前端按段落展示；最终版的 PDF 导出未做（计划复用 `ReportContent` 结构 + 已有的 PDFBox 3.0.4）。报告的证据引用由服务端校验（引用必须能在候选人原话里找到），但技术维度分数的合理性目前依赖模型 + 规则「无证据不给分」，没有人工复核环节。
+22. **V6 迁移新增 `report_job_step`**：把逐题分析与整体汇总拆成可独立重试的步骤；该迁移尚未在真实 MySQL 上执行。
+23. **V7 迁移新增 `user_ai_provider`**：每用户每供应商一条、`is_active` 唯一性由服务层事务 + 用户行锁保证；该迁移尚未在真实 MySQL 执行。
+24. **用户级模型客户端是进程内缓存**：`UserAiClientFactory` 按 `配置 id + updated_at` 缓存；多实例部署时各实例会在下次调用按最新配置重建，旧客户端由本进程清理。真实供应商的流式输出、超时与错误脱敏待实测。
+25. **应用级模型回落仅作开发兜底**：应用级 Key 只来自环境变量；`AI_MODE=real` 且既无个人默认配置也无应用级 Key 时，简历解析、创建面试、手动重试报告等入口返回 409 引导（非静默失败）。Mock 模式始终放行。
+26. **个人模型配置只支持每个供应商一条（含 CUSTOM）**：同一供应商再次保存是覆盖编辑，不支持保存多个端点；删除即删除加密 Key，需重新填写。
 
 ## 6. 下一步计划（建议顺序）
 
-1. **模拟面试前端手动验收与修正**：按 `docs/interview-development-plan.md` §14.2 在浏览器验证配置/计划/面试室/报告占位/恢复；
-2. **模拟面试真实验证与补强**：真实 MySQL+Redis+V5、真实模型计划/评估/发言、SSE 断线恢复、计划失败重试、模型调用/token 安全上限；
-3. **“报告分析”模块**：逐轮评估、证据校验、异步报告生成、报告页与历史列表（当前面试结束页先展示报告生成占位动画）；
-4. **AI 编排层补齐**：限流、`PARSING` 状态超时恢复；
-5. **工程化**：`git init` 与首次提交、GitHub Actions、Docker 镜像、线上部署与 HTTPS、更新文档图示与演示材料。
+1. **个人模型接入手动验收（本轮优先）**：在真实 MySQL 执行 V7、配置 `AI_CONFIG_MASTER_KEY`，逐页验证卡片墙/弹窗/删除顺延；用一个真实供应商验证测试连接与模型调用记录；
+2. **模拟面试前端手动验收与修正**：按 `docs/interview-development-plan.md` §14.2 在浏览器验证配置/计划/面试室/报告占位/恢复；
+3. **模拟面试真实验证与补强**：真实 MySQL+Redis+V5、真实模型计划/评估/发言、SSE 断线恢复、计划失败重试、模型调用/token 安全上限；
+4. **报告分析真实验证与质量校准**：真实 MySQL 上跑 V6、真实模型下的证据校验命中率与报告质量、用虚构样本校准 Prompt；
+5. **报告导出 PDF**：复用 `ReportContent` 结构，用已有 PDFBox 生成可下载的 PDF 版本；
+6. **AI 编排层补齐**：限流、`PARSING` 状态超时恢复；
+7. **工程化**：`git init` 与首次提交、GitHub Actions、Docker 镜像、线上部署与 HTTPS、更新文档图示与演示材料。
 
 ## 7. 启动方式速查
 

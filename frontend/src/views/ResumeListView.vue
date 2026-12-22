@@ -2,10 +2,12 @@
 import { onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 
+import { useConfirmDialogStore } from "@/stores/confirmDialog";
 import { useResumeStore } from "@/stores/resumes";
 import type { ResumeStatus } from "@/api/types";
 
 const store = useResumeStore();
+const confirmDialog = useConfirmDialogStore();
 const router = useRouter();
 
 const panelOpen = ref(false);
@@ -65,9 +67,12 @@ async function submitUpload(): Promise<void> {
 }
 
 async function remove(id: number, name: string): Promise<void> {
-  const confirmed = window.confirm(
-    `确定删除「${name}」吗？\n原始文件会一并清理。\n已生成的历史面试报告仍会保留，如需一并删除请到面试记录中操作。`,
-  );
+  const confirmed = await confirmDialog.open({
+    title: `删除「${name}」？`,
+    message: "原始文件会一并清理。\n已生成的历史面试报告仍会保留，如需一并删除请到面试记录中操作。",
+    confirmText: "删除",
+    danger: true,
+  });
   if (!confirmed) {
     return;
   }

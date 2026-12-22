@@ -29,6 +29,7 @@ public class InterviewState {
     public Long resumeId;
     public String resumeName;
     public ResumeContent resumeSnapshot;
+    public Long skillTreeId;
     public InterviewBudget budget;
 
     public List<PlanItemState> plan = new ArrayList<>();
@@ -141,6 +142,7 @@ public class InterviewState {
         public int seq;
         public String module;
         public String knowledgePoint;
+        public Long knowledgeNodeId;
         public String questionIntent;
         public int difficulty;
         public boolean allowFollowUp;

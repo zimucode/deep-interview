@@ -26,3 +26,6 @@ app:
     max-resume-chars: 20000
   interview:
     store: memory
+  report:
+    # 自动化测试不跑定时补偿扫描，避免与测试用例并发
+    scheduler-enabled: false

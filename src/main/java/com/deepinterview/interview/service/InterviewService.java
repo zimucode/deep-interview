@@ -2,6 +2,7 @@ package com.deepinterview.interview.service;
 
 import com.deepinterview.ai.AiPurpose;
 import com.deepinterview.ai.AiResponse;
+import com.deepinterview.ai.service.AiClientRouter;
 import com.deepinterview.interview.ai.InterviewJson;
 import com.deepinterview.interview.ai.TurnEvaluationDraft;
 import com.deepinterview.interview.domain.InterviewBudget;
@@ -20,6 +21,8 @@ import com.deepinterview.interview.web.InterviewDtos;
 import com.deepinterview.resume.domain.ResumeContent;
 import com.deepinterview.resume.service.ResumeService;
 import com.deepinterview.resume.web.ResumeDetailResponse;
+import com.deepinterview.skilltree.domain.SkillTreeRecord;
+import com.deepinterview.skilltree.service.SkillTreeService;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -49,6 +52,8 @@ public class InterviewService {
     private final InterviewArchiveService archiveService;
     private final InterviewAgentService agentService;
     private final InterviewPlanJob planJob;
+    private final AiClientRouter aiClientRouter;
+    private final SkillTreeService skillTreeService;
     private final ObjectMapper objectMapper;
     private final int maxModelCalls;
     private final int maxTokens;
@@ -56,7 +61,8 @@ public class InterviewService {
 
     public InterviewService(ResumeService resumeService, InterviewActiveStore activeStore,
                             InterviewArchiveService archiveService, InterviewAgentService agentService,
-                            InterviewPlanJob planJob, ObjectMapper objectMapper,
+                            InterviewPlanJob planJob, AiClientRouter aiClientRouter,
+                            SkillTreeService skillTreeService, ObjectMapper objectMapper,
                             @Value("${app.interview.max-model-calls:80}") int maxModelCalls,
                             @Value("${app.interview.max-tokens:150000}") int maxTokens) {
         this.resumeService = resumeService;
@@ -64,6 +70,8 @@ public class InterviewService {
         this.archiveService = archiveService;
         this.agentService = agentService;
         this.planJob = planJob;
+        this.aiClientRouter = aiClientRouter;
+        this.skillTreeService = skillTreeService;
         this.objectMapper = objectMapper;
         this.maxModelCalls = maxModelCalls;
         this.maxTokens = maxTokens;
@@ -112,6 +120,17 @@ public class InterviewService {
         if (resume.confirmed() == null || !resume.confirmed().hasContent()) {
             throw new InterviewConflictException("所选简历内容为空，请先完善并确认");
         }
+        aiClientRouter.requireConfigured(userId);
+
+        // 选树可选：传了必须 ACTIVE 且本人可见；不传回退旧白名单出题（兼容）。
+        Long skillTreeId = null;
+        if (request.skillTreeId() != null) {
+            SkillTreeRecord tree = skillTreeService.findVisible(userId, request.skillTreeId());
+            if (!"ACTIVE".equals(tree.status())) {
+                throw new InterviewConflictException("所选知识树不可用，请换一棵或先确认启用");
+            }
+            skillTreeId = tree.id();
+        }
 
         InterviewState state = new InterviewState();
         state.sessionId = activeStore.nextSessionId();
@@ -123,6 +142,7 @@ public class InterviewService {
         state.resumeId = resume.id();
         state.resumeName = resume.name();
         state.resumeSnapshot = resume.confirmed();
+        state.skillTreeId = skillTreeId;
         state.budget = new InterviewBudget(difficulty.questionCount(), 3, maxModelCalls, maxTokens);
         state.createdAt = LocalDateTime.now();
         state.version = 0;
@@ -150,6 +170,7 @@ public class InterviewService {
         if (state.status != InterviewStatus.PLAN_FAILED) {
             throw new InterviewConflictException("只有计划生成失败的状态才能重试");
         }
+        aiClientRouter.requireConfigured(userId);
         state.status = InterviewStatus.CREATED;
         state.version++;
         state.plan = new ArrayList<>();
@@ -179,6 +200,8 @@ public class InterviewService {
             if (first == null) {
                 throw new InterviewConflictException("面试计划为空，无法开始");
             }
+            // 与 create 一致：未配置可用模型时先给出明确引导，避免首题生成中途才失败
+            aiClientRouter.requireConfigured(userId);
             state.processing = true;
             state.version++;
             activeStore.save(state);
@@ -290,6 +313,9 @@ public class InterviewService {
         evaluation.score = draft.score();
         evaluation.suggestedAction = action;
         evaluation.suggestedDirection = direction;
+        Map<String, List<String>> rubricSplit = splitRubricHits(item, draft, answer);
+        evaluation.hitPointsJson = writeJson(rubricSplit.get("hit"));
+        evaluation.missedPointsJson = writeJson(rubricSplit.get("missed"));
         evaluation.evidenceJson = writeJson(validEvidence);
         evaluation.signalsJson = draft.signals() == null ? null : writeJson(draft.signals());
         evaluation.actionTaken = decision.action().name();
@@ -727,6 +753,49 @@ public class InterviewService {
         return result;
     }
 
+    /**
+     * 拆分逐点命中（interview.eval.v2）：point 必须在 corePoints 白名单内，
+     * hit=true 的 quote 必须能在本轮回答中归一化子串匹配；漏报的点补进 missed。
+     * rubricHits 缺失或全非法时 hit 为空、missed 为全部核心点，不失败整次评估。
+     */
+    private Map<String, List<String>> splitRubricHits(InterviewState.PlanItemState item,
+                                                      TurnEvaluationDraft draft,
+                                                      InterviewState.TurnState answer) {
+        List<String> corePoints = new ArrayList<>();
+        if (item.rubric != null && item.rubric.corePoints() != null) {
+            for (String point : item.rubric.corePoints()) {
+                if (point != null && !point.isBlank()) {
+                    String trimmed = point.trim();
+                    if (!corePoints.contains(trimmed)) {
+                        corePoints.add(trimmed);
+                    }
+                }
+            }
+        }
+        List<String> hit = new ArrayList<>();
+        String normalizedAnswer = normalizeText(answer.content);
+        for (TurnEvaluationDraft.RubricHit rubricHit : draft.rubricHits()) {
+            if (rubricHit == null || rubricHit.point() == null || !Boolean.TRUE.equals(rubricHit.hit())) {
+                continue;
+            }
+            String point = rubricHit.point().trim();
+            if (!corePoints.contains(point) || hit.contains(point)) {
+                continue;
+            }
+            if (rubricHit.quote() == null || rubricHit.quote().isBlank()
+                    || !normalizedAnswer.contains(normalizeText(rubricHit.quote()))) {
+                continue;
+            }
+            hit.add(point);
+        }
+        List<String> missed = new ArrayList<>(corePoints);
+        missed.removeAll(hit);
+        Map<String, List<String>> result = new LinkedHashMap<>();
+        result.put("hit", hit);
+        result.put("missed", missed);
+        return result;
+    }
+
     private boolean validConductQuote(InterviewState state, TurnEvaluationDraft.Conduct conduct) {
         if (conduct == null || conduct.quote() == null || conduct.quote().isBlank()) {
             return false;
@@ -779,6 +848,7 @@ public class InterviewService {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("answerTurnSeq", answer.seq);
         map.put("knowledgePoint", item.knowledgePoint);
+        map.put("knowledgeNodeId", item.knowledgeNodeId);
         map.put("questionIntent", item.questionIntent);
         map.put("module", item.module);
         map.put("difficulty", item.difficulty);

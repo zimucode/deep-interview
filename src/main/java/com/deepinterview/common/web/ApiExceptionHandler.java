@@ -1,5 +1,9 @@
 package com.deepinterview.common.web;
 
+import com.deepinterview.ai.service.AiProviderConfigurationException;
+import com.deepinterview.ai.service.AiProviderNotConfiguredException;
+import com.deepinterview.ai.service.AiProviderNotFoundException;
+import com.deepinterview.ai.service.AiProviderValidationException;
 import com.deepinterview.resume.service.InvalidResumeException;
 import com.deepinterview.interview.service.InterviewConflictException;
 import com.deepinterview.interview.service.InterviewNotFoundException;
@@ -8,6 +12,9 @@ import com.deepinterview.resume.service.ResumeConflictException;
 import com.deepinterview.resume.service.ResumeFileTooLargeException;
 import com.deepinterview.resume.service.ResumeLimitExceededException;
 import com.deepinterview.resume.service.ResumeNotFoundException;
+import com.deepinterview.report.service.ReportConflictException;
+import com.deepinterview.report.service.ReportNotFoundException;
+import com.deepinterview.skilltree.service.SkillTreeNotFoundException;
 import com.deepinterview.storage.StorageException;
 import com.deepinterview.user.service.AvatarNotFoundException;
 import com.deepinterview.user.service.AvatarTooLargeException;
@@ -132,6 +139,55 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(InterviewConflictException.class)
     public ResponseEntity<ProblemDetail> handleInterviewConflict(InterviewConflictException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+        problem.setTitle("Conflict");
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
+    }
+
+    @ExceptionHandler(ReportNotFoundException.class)
+    public ResponseEntity<ProblemDetail> handleReportNotFound(ReportNotFoundException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
+        problem.setTitle("Not Found");
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problem);
+    }
+
+    @ExceptionHandler(SkillTreeNotFoundException.class)
+    public ResponseEntity<ProblemDetail> handleSkillTreeNotFound(SkillTreeNotFoundException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
+        problem.setTitle("Not Found");
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problem);
+    }
+
+    @ExceptionHandler(ReportConflictException.class)
+    public ResponseEntity<ProblemDetail> handleReportConflict(ReportConflictException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+        problem.setTitle("Conflict");
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
+    }
+
+    @ExceptionHandler(AiProviderValidationException.class)
+    public ResponseEntity<ProblemDetail> handleAiProviderValidation(AiProviderValidationException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
+        problem.setTitle("Bad Request");
+        return ResponseEntity.badRequest().body(problem);
+    }
+
+    @ExceptionHandler(AiProviderNotFoundException.class)
+    public ResponseEntity<ProblemDetail> handleAiProviderNotFound(AiProviderNotFoundException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
+        problem.setTitle("Not Found");
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problem);
+    }
+
+    @ExceptionHandler(AiProviderConfigurationException.class)
+    public ResponseEntity<ProblemDetail> handleAiProviderConfiguration(AiProviderConfigurationException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage());
+        problem.setTitle("Service Unavailable");
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(problem);
+    }
+
+    @ExceptionHandler(AiProviderNotConfiguredException.class)
+    public ResponseEntity<ProblemDetail> handleAiProviderNotConfigured(AiProviderNotConfiguredException exception) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
         problem.setTitle("Conflict");
         return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);

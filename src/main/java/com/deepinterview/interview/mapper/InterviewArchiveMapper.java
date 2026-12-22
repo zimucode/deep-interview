@@ -14,30 +14,37 @@ import org.apache.ibatis.annotations.Update;
 @Mapper
 public interface InterviewArchiveMapper {
 
-    String SESSION_COLUMNS = "id, user_id, resume_id, direction, difficulty, status, phase, budget_json, "
+    String SESSION_COLUMNS = "id, user_id, resume_id, skill_tree_id, direction, difficulty, status, phase, budget_json, "
             + "started_at, ended_at, elapsed_seconds, main_asked, followup_used, hint_used, "
             + "model_call_count, token_used, end_reason, created_at, updated_at, resume_snapshot_json";
 
     String PLAN_ITEM_COLUMNS = "id, session_id, seq, phase, source_type, source_ref, goal, rubric_json, "
-            + "expected_seconds, max_followups, status, module, knowledge_point, difficulty, "
+            + "expected_seconds, max_followups, status, module, knowledge_point, knowledge_node_id, difficulty, "
             + "allow_follow_up, follow_up_pool_json";
 
     String TURN_COLUMNS = "id, session_id, plan_item_id, seq, role, turn_type, content, "
             + "client_message_id, created_at, followup_direction";
 
+    String EVALUATION_COLUMNS = "id, session_id, turn_id, plan_item_id, hit_points_json, missed_points_json, "
+            + "evidence_json, signals_json, suggested_action, followup_intent, schema_version, created_at, "
+            + "score, action_taken";
+
     @Select("SELECT " + SESSION_COLUMNS + " FROM interview_session WHERE id = #{id} AND user_id = #{userId}")
     InterviewSessionRecord findSessionByIdAndUserId(@Param("id") Long id, @Param("userId") Long userId);
+
+    @Select("SELECT " + SESSION_COLUMNS + " FROM interview_session WHERE id = #{id}")
+    InterviewSessionRecord findSessionById(@Param("id") Long id);
 
     @Select("SELECT " + SESSION_COLUMNS
             + " FROM interview_session WHERE user_id = #{userId} ORDER BY created_at DESC, id DESC")
     List<InterviewSessionRecord> findSessionsByUserId(@Param("userId") Long userId);
 
     @Insert("INSERT INTO interview_session "
-            + "(id, user_id, resume_id, resume_snapshot_json, direction, difficulty, duration_minutes, "
+            + "(id, user_id, resume_id, skill_tree_id, resume_snapshot_json, direction, difficulty, duration_minutes, "
             + "status, phase, budget_json, started_at, ended_at, main_asked, followup_used, hint_used, "
             + "model_call_count, token_used, end_reason, processing, version, created_at, updated_at, "
             + "elapsed_seconds) VALUES "
-            + "(#{id}, #{userId}, #{resumeId}, #{resumeSnapshotJson}, #{direction}, #{difficulty}, NULL, "
+            + "(#{id}, #{userId}, #{resumeId}, #{skillTreeId}, #{resumeSnapshotJson}, #{direction}, #{difficulty}, NULL, "
             + "#{status}, #{phase}, #{budgetJson}, #{startedAt}, #{endedAt}, #{mainAsked}, #{followupUsed}, "
             + "#{hintUsed}, #{modelCallCount}, #{tokenUsed}, #{endReason}, 0, 0, #{createdAt}, "
             + "#{updatedAt}, #{elapsedSeconds})")
@@ -45,11 +52,11 @@ public interface InterviewArchiveMapper {
 
     @Insert("INSERT INTO interview_plan_item "
             + "(session_id, seq, phase, source_type, source_ref, goal, rubric_json, expected_seconds, "
-            + "max_followups, status, module, knowledge_point, difficulty, allow_follow_up, "
+            + "max_followups, status, module, knowledge_point, knowledge_node_id, difficulty, allow_follow_up, "
             + "follow_up_pool_json) VALUES "
             + "(#{sessionId}, #{seq}, #{phase}, #{sourceType}, #{sourceRef}, #{goal}, #{rubricJson}, "
             + "#{expectedSeconds}, #{maxFollowups}, #{status}, #{module}, #{knowledgePoint}, "
-            + "#{difficulty}, #{allowFollowUp}, #{followUpPoolJson})")
+            + "#{knowledgeNodeId}, #{difficulty}, #{allowFollowUp}, #{followUpPoolJson})")
     int insertPlanItem(InterviewPlanItemRecord record);
 
     @Insert("INSERT INTO interview_turn "
@@ -78,6 +85,16 @@ public interface InterviewArchiveMapper {
     @Select("SELECT " + TURN_COLUMNS + " FROM interview_turn WHERE session_id = #{sessionId} "
             + "ORDER BY seq ASC")
     List<InterviewTurnRecord> findTurnsBySessionId(@Param("sessionId") Long sessionId);
+
+    @Select("SELECT " + EVALUATION_COLUMNS + " FROM turn_evaluation WHERE session_id = #{sessionId} "
+            + "ORDER BY id ASC")
+    List<TurnEvaluationRecord> findEvaluationsBySessionId(@Param("sessionId") Long sessionId);
+
+    /**
+     * 已归档的会话 id（用于报告模块补偿扫描：找出还没有报告的面试）。
+     */
+    @Select("SELECT id FROM interview_session WHERE status = 'FINISHED' ORDER BY id ASC")
+    List<Long> findArchivedSessionIds();
 
     @Select("SELECT COALESCE(MAX(id), 0) FROM interview_session")
     long maxSessionId();

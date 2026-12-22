@@ -24,6 +24,12 @@ public final class InterviewPlanValidator {
     public static List<InterviewState.PlanItemState> validateAndBuild(
             InterviewPlanDraft draft, InterviewDifficulty difficulty,
             String snapshotJson, List<String> anchors) {
+        return validateAndBuild(draft, difficulty, snapshotJson, anchors, null);
+    }
+
+    public static List<InterviewState.PlanItemState> validateAndBuild(
+            InterviewPlanDraft draft, InterviewDifficulty difficulty,
+            String snapshotJson, List<String> anchors, PlanTreeContext treeContext) {
         if (draft == null || draft.items() == null || draft.items().size() != difficulty.questionCount()) {
             throw new InterviewValidationException("计划题量必须等于 " + difficulty.questionCount());
         }
@@ -51,12 +57,22 @@ public final class InterviewPlanValidator {
                 throw new InterviewValidationException("计划第 " + index + " 题的题型不合法");
             }
             String module = item.module().trim();
+            Long knowledgeNodeId = null;
             if ("BASIC".equals(category)) {
-                String normalizedModule = normalizeBasicModule(module);
+                String normalizedModule = normalizeBasicModule(module, treeContext);
+                String code = isBlank(item.knowledgePointCode()) ? null : item.knowledgePointCode().trim();
+                if (normalizedModule == null && treeContext != null && code != null) {
+                    // 模型模块写错但编码合法时，按池内编码恢复模块
+                    normalizedModule = treeContext.moduleByCode().get(code);
+                }
                 if (normalizedModule == null) {
                     throw new InterviewValidationException("计划第 " + index + " 题的基础模块不合法");
                 }
                 module = normalizedModule;
+                if (treeContext != null && code != null) {
+                    // 编码不在候选池白名单内置空，不因此失败整份计划
+                    knowledgeNodeId = treeContext.nodeIdByCode().get(code);
+                }
                 basicModules.add(module);
                 basic++;
             } else if ("PROJECT".equals(category)) {
@@ -108,6 +124,7 @@ public final class InterviewPlanValidator {
             state.seq = index;
             state.module = module;
             state.knowledgePoint = item.knowledgePoint().trim();
+            state.knowledgeNodeId = knowledgeNodeId;
             state.questionIntent = item.questionIntent().trim();
             state.difficulty = itemDifficulty;
             state.allowFollowUp = allowFollowUp;
@@ -150,8 +167,12 @@ public final class InterviewPlanValidator {
         return value.contains("CONCURRENCY") || value.contains("并发");
     }
 
-    private static String normalizeBasicModule(String module) {
+    private static String normalizeBasicModule(String module, PlanTreeContext treeContext) {
         String value = module.trim().toUpperCase(Locale.ROOT).replace(' ', '_');
+        if (treeContext != null) {
+            // 有树时模块以树的 CATEGORY 编码为准，不再硬编码
+            return treeContext.moduleCodes().contains(value) ? value : null;
+        }
         if (value.contains("JAVA") || value.contains("基础")) {
             return "JAVA_BASIC";
         }

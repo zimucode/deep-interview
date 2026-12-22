@@ -2,6 +2,7 @@
 import { onMounted } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 
+import ConfirmDialog from "@/components/ConfirmDialog.vue";
 import UserAvatar from "@/components/UserAvatar.vue";
 import { useAuthStore } from "@/stores/auth";
 
@@ -13,6 +14,7 @@ const navItems = [
   { name: "resumes", label: "我的简历" },
   { name: "interviews", label: "模拟面试" },
   { name: "reports", label: "报告分析" },
+  { name: "knowledge", label: "专业知识" },
   { name: "profile", label: "用户中心" },
 ];
 
@@ -54,6 +56,8 @@ onMounted(() => {
     <main class="page">
       <slot />
     </main>
+
+    <ConfirmDialog />
   </div>
 </template>
 

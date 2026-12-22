@@ -9,6 +9,7 @@ public record InterviewSessionRecord(
         Long id,
         Long userId,
         Long resumeId,
+        Long skillTreeId,
         String direction,
         String difficulty,
         String status,

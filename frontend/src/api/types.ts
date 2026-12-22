@@ -240,3 +240,239 @@ export interface InterviewDetail {
   turns: InterviewTurn[];
   busy: boolean;
 }
+
+/** 报告状态：与面试主状态机相互独立。 */
+export type ReportStatus = "PENDING" | "GENERATING" | "SUCCEEDED" | "FAILED" | string;
+
+export interface ReportSummary {
+  sessionId: number;
+  direction: string;
+  difficulty: string;
+  resumeName: string | null;
+  startedAt: string | null;
+  endedAt: string | null;
+  elapsedSeconds: number | null;
+  endReason: string | null;
+  /** 报告状态；为 null 表示还没有报告记录。 */
+  status: ReportStatus | null;
+  completenessNote: string | null;
+  generatedAt: string | null;
+  /** 是否可以手动重试（生成失败时）。 */
+  retryable: boolean;
+}
+
+export interface ReportEvidence {
+  turnSeq: number;
+  quote: string;
+}
+
+export interface ReportTechnicalDimension {
+  dimension: string;
+  /** 1~5 分；证据不足时为 null（显示“暂无法判断”）。 */
+  score: number | null;
+  description: string;
+  evidence: ReportEvidence[];
+}
+
+export interface ReportSoftSkillObservation {
+  dimension: string;
+  observation: string;
+  evidence: ReportEvidence[];
+}
+
+export interface ReportPerQuestion {
+  planItemSeq: number;
+  question: string;
+  answerSummary: string;
+  strengths: string[];
+  gaps: string[];
+  logicIssues: string[];
+  improvement: string | null;
+  evidence: ReportEvidence[];
+  answered: boolean;
+}
+
+export interface ReportImprovement {
+  title: string;
+  suggestion: string;
+}
+
+export interface ReportContent {
+  summary: string | null;
+  technical: ReportTechnicalDimension[];
+  softSkills: ReportSoftSkillObservation[];
+  perQuestion: ReportPerQuestion[];
+  improvements: ReportImprovement[];
+}
+
+export interface ReportDetail {
+  sessionId: number;
+  direction: string;
+  difficulty: string;
+  resumeName: string | null;
+  startedAt: string | null;
+  endedAt: string | null;
+  elapsedSeconds: number | null;
+  endReason: string | null;
+  status: ReportStatus;
+  errorMessage: string | null;
+  completenessNote: string | null;
+  generatedAt: string | null;
+  modelName: string | null;
+  promptVersion: string | null;
+  content: ReportContent;
+  /** 绑定了知识节点的逐题知识证据；未绑树时为空数组。 */
+  knowledge: ReportKnowledgeItem[];
+}
+
+/** 报告详情中的单题知识证据。 */
+export interface ReportKnowledgeItem {
+  planItemSeq: number | null;
+  knowledgeNodeId: number;
+  nodeCode: string;
+  nodeName: string;
+  outcome: string;
+  difficulty: number | null;
+  followupCount: number;
+  hintUsed: boolean;
+  rubricHitRate: number | null;
+  gaps: string[];
+  evidence: ReportEvidence[];
+}
+
+export type AiProviderStatus = "UNVERIFIED" | "CONNECTED" | "FAILED";
+
+export interface AiProviderConfig {
+  provider: string;
+  baseUrl: string;
+  model: string;
+  status: AiProviderStatus;
+  isActive: boolean;
+  lastTestedAt: string | null;
+  hasKey: boolean;
+}
+
+export interface AiProviderUpsertPayload {
+  baseUrl: string;
+  model: string;
+  apiKey: string;
+}
+
+export interface AiProviderTestResult {
+  success: boolean;
+  message: string;
+  provider: AiProviderConfig;
+}
+
+export interface AiProviderTestOutcome {
+  success: boolean;
+  message: string;
+}
+
+export interface SkillTreeSummary {
+  id: number;
+  name: string;
+  direction: string;
+  level: string;
+  source: string;
+  status: string;
+  moduleCount: number;
+  leafCount: number;
+}
+
+export interface KnowledgeNodeView {
+  id: number;
+  code: string;
+  name: string;
+  aliases: string[];
+  attrs: Record<string, unknown>;
+}
+
+export interface KnowledgeModuleView {
+  id: number;
+  code: string;
+  name: string;
+  nodes: KnowledgeNodeView[];
+}
+
+export interface SkillTreeAttrField {
+  key: string;
+  label: string;
+  type: string;
+}
+
+export interface SkillTreeDetail {
+  id: number;
+  name: string;
+  direction: string;
+  level: string;
+  source: string;
+  status: string;
+  schema: { attrFields?: SkillTreeAttrField[] };
+  modules: KnowledgeModuleView[];
+}
+
+/** 掌握度等级：未考察 / 薄弱 / 待巩固 / 初步掌握 / 已掌握。 */
+export type MasteryLevel = "UNKNOWN" | "WEAK" | "NEEDS_PRACTICE" | "PRELIMINARY" | "MASTERED";
+
+export interface ReviewNodeBrief {
+  nodeId: number;
+  code: string;
+  name: string;
+  level: MasteryLevel | string;
+  sessionCount: number;
+  evidenceCount: number;
+  lastSessionId: number | null;
+}
+
+export interface ReviewModuleOverview {
+  categoryId: number;
+  code: string;
+  name: string;
+  total: number;
+  assessed: number;
+  mastered: number;
+  weak: number;
+  unassessed: number;
+  nodes: ReviewNodeBrief[];
+}
+
+export interface ReviewOverview {
+  treeId: number | null;
+  treeName: string | null;
+  direction: string | null;
+  modules: ReviewModuleOverview[];
+  /** 风险清单：未考察 → 薄弱 → 待巩固 优先。 */
+  riskNodes: ReviewNodeBrief[];
+}
+
+export interface ReviewMastery {
+  level: MasteryLevel | string;
+  sessionCount: number;
+  evidenceCount: number;
+  lastSessionId: number | null;
+  lastAssessedAt: string | null;
+}
+
+/** 节点证据来源：可跳回对应报告。 */
+export interface ReviewSource {
+  sessionId: number;
+  reportId: number | null;
+  planItemSeq: number | null;
+  outcome: string;
+  rubricHitRate: number | null;
+  gaps: string[];
+  evidence: ReportEvidence[];
+  createdAt: string | null;
+}
+
+export interface ReviewNodeDetail {
+  nodeId: number;
+  treeId: number;
+  code: string;
+  name: string;
+  nodeType: string;
+  attrs: Record<string, unknown>;
+  mastery: ReviewMastery;
+  sources: ReviewSource[];
+}

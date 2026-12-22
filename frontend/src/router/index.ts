@@ -47,6 +47,26 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: "/reports/:id",
+      name: "report-detail",
+      component: () => import("@/views/ReportDetailView.vue"),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: "/knowledge",
+      name: "knowledge",
+      component: () => import("@/views/KnowledgeView.vue"),
+      meta: { requiresAuth: true },
+    },
+    {
+      // 旧「知识复习」页已并入知识页的掌握度复习视图，保留重定向避免旧链接失效。
+      path: "/review",
+      redirect: (to) => ({
+        path: "/knowledge",
+        query: { tab: "review", ...(to.query.node ? { node: to.query.node } : {}) },
+      }),
+    },
+    {
       path: "/profile",
       name: "profile",
       component: () => import("@/views/ProfileView.vue"),

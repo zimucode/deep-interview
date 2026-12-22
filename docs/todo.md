@@ -1,6 +1,6 @@
 # DeepInterview TODO
 
-> 更新时间：2026-12-15
+> 更新时间：2026-12-17
 > 本文件记录待办事项，按模块分组。每项标注优先级（P0 必做 / P1 应该做 / P2 可以延后）与所属阶段。
 > 进度总览见 [progress.md](progress.md)，需求见 [requirements.md](requirements.md)，设计见 [system-design.md](system-design.md)。
 
@@ -57,6 +57,11 @@
 | A-05 | 每用户模型调用限流 | P1 | v0.1 用进程内计数，超限返回 `429` | ⬜ |
 | A-06 | Schema 版本管理 | P1 | `ResumeParsePrompt.PROMPT_VERSION` 写入 `model_call.prompt_version` | ✅ |
 | A-07 | 解析失败/重启后的 `PARSING` 恢复 | P1 | 异步任务在进程内线程池执行，进程重启会让 `PARSING` 卡住，需加超时回收或重跑 | ⬜ |
+| A-08 | 个人模型接入（多供应商） | P0 | 个人中心卡片墙（7 个预置 + 自定义）、AES-GCM 加密保存 Key、配置增删改查/测试连接/设默认；5 个 `/api/v1/ai-providers` 接口 | ✅ 前后端初版（Mock + H2 测试通过） |
+| A-09 | 用户级模型路由 | P0 | `AiClientRouter` 优先级 mock > 用户默认配置 > 应用级可选回落；`UserAiClientFactory` 按配置 id + updated_at 缓存 ChatClient | ✅ 初版 |
+| A-10 | 全站调用点切换到用户路由 | P0 | 简历解析、面试 Agent、报告 Agent 改用 Router；简历解析/创建面试/重试报告入口加 `requireConfigured` 409 引导 | ✅ |
+| A-11 | 个人模型接入手动验收 | P0 | 真实 MySQL 执行 V7、配置 `AI_CONFIG_MASTER_KEY`，浏览器验证卡片墙/弹窗/删除顺延，真实供应商验证测试连接与 `model_call` | ⬜ |
+| A-12 | 多供应商真实模型兼容性 | P1 | 预置 Base URL、模型名示例与 maxTokens 上限需真实调用确认；未验证供应商流式输出与错误脱敏 | ⬜ |
 
 ## 4. 模拟面试
 
@@ -74,21 +79,42 @@
 | I-08 | 简历快照 | P0 | 创建会话时冻结 READY confirmed 内容，后续修改不影响；归档写 resume_snapshot_json | ✅ 后端 |
 | I-09 | 模拟面试前端页面与面试室 | P0 | 配置表单、计划预览、SSE 消费、已用时、刷新恢复、结束态；`pnpm build` 通过，待浏览器手动验证 | 🟡 前端初版 |
 | I-10 | 模拟面试真实验证 | P0 | MySQL V5 + Redis 活动态 + 真实模型计划/评估/发言 + SSE + 断线恢复 | ⬜ |
-| I-11 | 面试结束后的报告生成占位 | P1 | 报告分析未开发：结束页展示“正在生成面试分析报告…”加载动画 + 进度条，保留对话回顾；待报告模块接入后替换为真实报告 | 🟡 占位 |
+| I-11 | 面试结束后的报告生成占位 | P1 | 报告分析未开发：结束页展示“正在生成面试分析报告…”加载动画 + 进度条，保留对话回顾；待报告模块接入后替换为真实报告 | ✅ 已替换为真实报告状态 |
 | I-12 | 回答乐观上屏与单条重试 | P0 | 前端：发送后立即显示“我的回答”；评估失败保留气泡并在该条右下角重试（同一 `clientMessageId`）；后端回答在评估前已落库，无需改动 | ✅ 前端 |
 | I-13 | 面试室单栏对话布局 | P1 | 前端：对话记录与输入框合并为一个 DeepSeek 式对话面板（上方消息流 + 下方固定输入区），高度随视口自适应 | ✅ 前端 |
 | I-14 | 删除面试记录 | P0 | 前端：面试记录列表每条 + 面试详情页（进行中/已结束）都有「删除」入口，二次确认后调用 `DELETE /api/v1/interviews/{id}`（204），成功从列表移除；与报告状态无关（报告模块未实现，接口不校验报告） | ✅ 前端 |
 
 ## 5. 报告分析
 
+> 开发计划（已确认）：[report-development-plan.md](report-development-plan.md)
+
 | # | 事项 | 优先级 | 说明 | 状态 |
 |---|---|---|---|---|
-| P-01 | 逐轮评估与证据校验 | P0 | 证据必须引用真实轮次原文；无有效证据不写评分 | ⬜ |
-| P-02 | 异步报告生成 | P0 | `report_job` 任务表 + 重试 + 失败状态 | ⬜ |
-| P-03 | 报告页与历史列表 | P0 | 展示整体摘要、技术维度、逐题分析、改进项 | ⬜ |
-| P-04 | 报告生成失败重试 | P1 | `POST /reports/{sessionId}/retry` | ⬜ |
+| P-01 | 逐轮评估与证据校验 | P0 | 证据必须引用真实轮次原文；无有效证据不写评分 | ✅ 后端（逐题分析 + 服务端校验） |
+| P-02 | 异步报告生成 | P0 | `report_job` 任务表 + 重试 + 失败状态 | ✅ 后端（持久任务 + 步骤拆分 + 补偿扫描） |
+| P-03 | 报告页与历史列表 | P0 | 展示整体摘要、技术维度、逐题分析、改进项 | ✅ 前后端（文字描述版） |
+| P-04 | 报告生成失败重试 | P1 | `POST /reports/{sessionId}/retry` | ✅ 后端 + 前端按钮 |
+| P-05 | 报告导出 PDF | P1 | 复用现有 `ReportContent` 结构，用 PDFBox 3.0.4 生成；初版先用文字描述，最终版出 PDF | ⬜ 待做 |
+| P-06 | 报告质量校准 | P1 | 用虚构样本校准 Prompt 与阈值；真实模型效果未验证 | ⬜ 待做 |
+| P-07 | 报告聚合路径（评估即证据） | P0 | `EvaluationAggregator` 聚合 v2 评估 + `report.question-batch.v1` 批量表达 1 次 + 汇总 1 次；v1 评估回退旧逐题路径；截断修复 + 输出预算 | ✅ 编译通过，待手动验证 |
 
-## 6. 工程化
+## 6. 专业知识（知识树）
+
+> 执行计划：[report-knowledge-execution-plan.md](report-knowledge-execution-plan.md)（1.2/1.3 及后续联动）
+
+| # | 事项 | 优先级 | 说明 | 状态 |
+|---|---|---|---|---|
+| K-01 | 知识树表 + 内置 Java 后端种子 | P0 | V8 `skill_tree`/`knowledge_node`；12 模块 100 知识点（含 corePoints），三处 schema 同步 | ✅ |
+| K-02 | 知识树只读接口 + 专业知识页 | P0 | `GET /skill-trees`、`GET /skill-trees/{id}`；导航「专业知识」+ 模块/知识点浏览页 | ✅ 编译与 typecheck 通过，待手动验证 |
+| K-03 | 种子补常见考法 | P1 | 每个知识点补 commonQuestions，供计划生成候选池使用 | ⬜ |
+| K-04 | 树的 AI 生成/编辑/确认 | P0 | 描述岗位异步生成（GENERATING→DRAFT→ACTIVE），走个人模型路由 | ⬜ |
+| K-05 | 面试计划绑定知识节点 | P0 | 选树 + 候选池 + knowledgePointCode 校验落 knowledge_node_id（执行计划 2.5）；V9 迁移 + plan.v2 + 前端选树 | ✅ 编译与 typecheck 通过，待手动验证 |
+| K-08 | 评估 v2 逐点命中 | P0 | interview.eval.v2 rubricHits（point/hit/quote），服务端白名单+引文校验写 hit/missed 两列；Mock 同步 | ✅ 编译通过，待手动验证 |
+| K-06 | 掌握度与证据后端 | P0 | V10 `report_knowledge_assessment`/`user_knowledge_mastery`；报告成功事件 → 单场证据 → 掌握度重算（单场≤初步掌握、≥2 场才已掌握、FAIL 降一级）；删除面试级联重算；`GET /review/overview`、`GET /review/nodes/{id}`；报告详情 knowledge 区块 | ✅ 编译通过，待手动验证 |
+| K-09 | 复习页前端 + 报告知识区块 | P0 | 执行计划 4.2：知识复习页（覆盖度+风险）、报告详情「知识掌握情况」区块 | ✅ typecheck 通过，待手动验证 |
+| K-07 | 知识树手动验收 | P0 | 重启后端执行 V8，专业知识页确认 12 模块 100 知识点与核心要点 | ⬜ |
+
+## 7. 工程化
 
 | # | 事项 | 优先级 | 说明 | 状态 |
 |---|---|---|---|---|

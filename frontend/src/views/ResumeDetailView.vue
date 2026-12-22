@@ -3,12 +3,14 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import ResumeContentEditor from "@/components/ResumeContentEditor.vue";
+import { useConfirmDialogStore } from "@/stores/confirmDialog";
 import { useResumeStore } from "@/stores/resumes";
 import type { ResumeContent, ResumeStatus } from "@/api/types";
 import { sectionCategoryText } from "@/api/sections";
 import { mergeResumeContent } from "@/utils/resumeContent";
 
 const store = useResumeStore();
+const confirmDialog = useConfirmDialogStore();
 const route = useRoute();
 const router = useRouter();
 
@@ -75,9 +77,13 @@ watch(
 async function runAiParse(): Promise<void> {
   const message =
     store.current?.status === "READY"
-      ? "AI 会重新分析简历原文并改写当前内容；解析完成后版本会回到「待确认」，需要重新确认才能用于面试。是否继续？"
-      : "AI 会重新分析简历原文并改写当前草稿，你已填写的内容可能被覆盖。是否继续？";
-  const ok = window.confirm(message);
+      ? "AI 会重新分析简历原文并改写当前内容；解析完成后版本会回到「待确认」，需要重新确认才能用于面试。"
+      : "AI 会重新分析简历原文并改写当前草稿，你已填写的内容可能被覆盖。";
+  const ok = await confirmDialog.open({
+    title: "重新用 AI 解析这份简历？",
+    message,
+    confirmText: "开始解析",
+  });
   if (!ok) {
     return;
   }
@@ -177,7 +183,11 @@ async function confirmResume(): Promise<void> {
 }
 
 async function createVersion(): Promise<void> {
-  const confirmed = window.confirm("基于这一版复制一个新版本？副本会以「待确认」状态创建，可单独修改。");
+  const confirmed = await confirmDialog.open({
+    title: "基于这一版复制新版本？",
+    message: "副本会以「待确认」状态创建，可单独修改。",
+    confirmText: "创建副本",
+  });
   if (!confirmed) {
     return;
   }
@@ -216,9 +226,12 @@ async function applyAllSections(): Promise<void> {
 }
 
 async function remove(): Promise<void> {
-  const confirmed = window.confirm(
-    "确定删除这一版简历吗？\n原始文件会一并清理。\n已生成的历史面试报告仍会保留。",
-  );
+  const confirmed = await confirmDialog.open({
+    title: "删除这一版简历？",
+    message: "原始文件会一并清理。\n已生成的历史面试报告仍会保留。",
+    confirmText: "删除",
+    danger: true,
+  });
   if (!confirmed) {
     return;
   }

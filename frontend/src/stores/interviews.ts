@@ -14,6 +14,7 @@ interface CreateInterviewPayload {
   resumeId: number;
   direction: string;
   difficulty: string;
+  skillTreeId?: number | null;
 }
 
 function messageOf(error: unknown, fallback: string): string {

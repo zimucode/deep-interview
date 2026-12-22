@@ -18,5 +18,8 @@ public enum AiPurpose {
     EVALUATION,
 
     /** 报告生成。 */
-    REPORT
+    REPORT,
+
+    /** 个人模型接入的配置测试连接。 */
+    CONFIG_TEST
 }

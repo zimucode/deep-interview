@@ -6,6 +6,7 @@ import com.deepinterview.ai.AiPurpose;
 import com.deepinterview.ai.AiRequest;
 import com.deepinterview.ai.AiResponse;
 import com.deepinterview.ai.ModelCallRecorder;
+import com.deepinterview.ai.service.AiClientRouter;
 import com.deepinterview.resume.domain.ResumeContent;
 import com.deepinterview.resume.domain.ResumeSection;
 import java.util.List;
@@ -28,14 +29,14 @@ public class AiResumeParser implements ResumeParser {
 
     private static final Logger log = LoggerFactory.getLogger(AiResumeParser.class);
 
-    private final AiClient aiClient;
+    private final AiClientRouter aiClientRouter;
     private final ModelCallRecorder recorder;
     private final ObjectMapper objectMapper;
     private final int maxChars;
 
-    public AiResumeParser(AiClient aiClient, ModelCallRecorder recorder, ObjectMapper objectMapper,
+    public AiResumeParser(AiClientRouter aiClientRouter, ModelCallRecorder recorder, ObjectMapper objectMapper,
                           @Value("${app.ai.max-resume-chars:20000}") int maxChars) {
-        this.aiClient = aiClient;
+        this.aiClientRouter = aiClientRouter;
         this.recorder = recorder;
         this.objectMapper = objectMapper;
         this.maxChars = maxChars;
@@ -43,6 +44,7 @@ public class AiResumeParser implements ResumeParser {
 
     @Override
     public ResumeContent parse(Long userId, List<ResumeSection> sections, String rawText) {
+        AiClient aiClient = aiClientRouter.resolveForUser(userId);
         AiRequest request = AiRequest.of(
                 ResumeParsePrompt.systemPrompt(),
                 ResumeParsePrompt.userPrompt(sections, rawText, maxChars),

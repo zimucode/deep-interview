@@ -97,7 +97,7 @@ public final class InterviewDtos {
             boolean busy) {
     }
 
-    public record CreateRequest(Long resumeId, String direction, String difficulty) {
+    public record CreateRequest(Long resumeId, String direction, String difficulty, Long skillTreeId) {
     }
 
     public record TurnRequest(String clientMessageId, String content) {

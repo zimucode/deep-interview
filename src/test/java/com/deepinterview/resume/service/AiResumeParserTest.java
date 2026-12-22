@@ -2,13 +2,15 @@ package com.deepinterview.resume.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.deepinterview.ai.service.AiClientRouter;
 import com.deepinterview.resume.domain.ResumeContent;
+import org.mockito.Mockito;
 import org.junit.jupiter.api.Test;
 
 class AiResumeParserTest {
 
     private final AiResumeParser parser = new AiResumeParser(
-            new com.deepinterview.ai.MockAiClient(),
+            Mockito.mock(AiClientRouter.class),
             new com.deepinterview.ai.ModelCallRecorder(null),
             new tools.jackson.databind.ObjectMapper(),
             20000);

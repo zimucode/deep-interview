@@ -15,6 +15,7 @@ import java.util.List;
 public record PlanItemDraft(
         String module,
         String knowledgePoint,
+        String knowledgePointCode,
         String questionIntent,
         Integer difficulty,
         Boolean allowFollowUp,

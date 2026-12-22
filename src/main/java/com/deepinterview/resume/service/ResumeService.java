@@ -1,5 +1,6 @@
 package com.deepinterview.resume.service;
 
+import com.deepinterview.ai.service.AiClientRouter;
 import com.deepinterview.document.DocumentTextExtractorRegistry;
 import com.deepinterview.document.ExtractedDocument;
 import com.deepinterview.document.LayoutAnalysis;
@@ -55,14 +56,16 @@ public class ResumeService {
     private final ResumeSectionDetector sectionDetector;
     private final ResumePrefillService prefillService;
     private final ResumeParseJob resumeParseJob;
+    private final AiClientRouter aiClientRouter;
     private final ResumeFileValidator fileValidator;
     private final ObjectMapper objectMapper;
     private final int maxPerUser;
 
     public ResumeService(ResumeMapper resumeMapper, StoredFileMapper storedFileMapper,
                          LocalFileStorage fileStorage, DocumentTextExtractorRegistry extractorRegistry,
-                        LayoutAnalyzer layoutAnalyzer, ResumeSectionDetector sectionDetector,
+                         LayoutAnalyzer layoutAnalyzer, ResumeSectionDetector sectionDetector,
                          ResumePrefillService prefillService, ResumeParseJob resumeParseJob,
+                         AiClientRouter aiClientRouter,
                          ResumeFileValidator fileValidator,
                         ObjectMapper objectMapper,
                         @Value("${app.resume.max-per-user:10}") int maxPerUser) {
@@ -74,6 +77,7 @@ public class ResumeService {
         this.sectionDetector = sectionDetector;
         this.prefillService = prefillService;
         this.resumeParseJob = resumeParseJob;
+        this.aiClientRouter = aiClientRouter;
         this.fileValidator = fileValidator;
         this.objectMapper = objectMapper;
         this.maxPerUser = maxPerUser;
@@ -251,6 +255,7 @@ public class ResumeService {
         if (existing.rawText() == null || existing.rawText().isBlank()) {
             throw new InvalidResumeException("这份简历没有原文，无法进行 AI 解析");
         }
+        aiClientRouter.requireConfigured(userId);
         resumeMapper.updateParseResult(id, userId, existing.draftJson(), ResumeStatus.PARSING, null);
         resumeParseJob.parse(userId, id);
         return toDetail(requireResume(userId, id));

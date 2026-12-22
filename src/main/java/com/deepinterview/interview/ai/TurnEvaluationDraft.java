@@ -14,10 +14,20 @@ public record TurnEvaluationDraft(
         String suggestedDirection,
         Signals signals,
         List<Evidence> evidence,
-        Conduct conduct) {
+        Conduct conduct,
+        List<RubricHit> rubricHits) {
 
     public TurnEvaluationDraft {
         evidence = evidence == null ? new ArrayList<>() : new ArrayList<>(evidence);
+        rubricHits = rubricHits == null ? new ArrayList<>() : new ArrayList<>(rubricHits);
+    }
+
+    /**
+     * 逐评分点命中（interview.eval.v2）。point 逐字来自 rubric.corePoints；
+     * hit=true 时 quote 必须是本轮回答原话子串，服务端二次校验。
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record RubricHit(String point, Boolean hit, String quote) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

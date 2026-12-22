@@ -104,3 +104,8 @@ app:
     # 单场面试的安全上限（不是时间限制）
     max-model-calls: ${INTERVIEW_MAX_MODEL_CALLS:80}
     max-tokens: ${INTERVIEW_MAX_TOKENS:150000}
+  report:
+    # 报告任务补偿扫描（重启后继续处理未完成任务）；测试环境关闭
+    scheduler-enabled: ${REPORT_SCHEDULER_ENABLED:true}
+    scheduler-interval-ms: ${REPORT_SCHEDULER_INTERVAL_MS:30000}
+    scheduler-initial-delay-ms: ${REPORT_SCHEDULER_INITIAL_DELAY_MS:10000}

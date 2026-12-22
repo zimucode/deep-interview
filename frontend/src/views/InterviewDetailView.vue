@@ -2,7 +2,9 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 
+import { useConfirmDialogStore } from "@/stores/confirmDialog";
 import { useInterviewStore } from "@/stores/interviews";
+import { useReportStore } from "@/stores/reports";
 import {
   formatElapsed,
   interviewEndReasonText,
@@ -10,8 +12,11 @@ import {
   interviewStatusText,
   interviewTurnLabel,
 } from "@/utils/interview";
+import { reportStatusHint, reportStatusText } from "@/utils/report";
 
 const store = useInterviewStore();
+const confirmDialog = useConfirmDialogStore();
+const reportStore = useReportStore();
 const route = useRoute();
 const router = useRouter();
 
@@ -23,6 +28,7 @@ const isAtBottom = ref(true);
 
 let planPollTimer: number | null = null;
 let clockTimer: number | null = null;
+let reportPollTimer: number | null = null;
 
 const interviewId = computed(() => Number(route.params.id));
 const detail = computed(() => {
@@ -36,6 +42,15 @@ const isPlanFailed = computed(() => status.value === "PLAN_FAILED");
 const isInProgress = computed(() => status.value === "IN_PROGRESS");
 const isEnded = computed(() => status.value === "FINISHED" || status.value === "ABORTED");
 const displayError = computed(() => localError.value || store.errorMessage);
+
+/** 已结束面试对应的报告状态（后端异步生成，这里读取真实状态而不是假进度）。 */
+const reportStatus = computed(() => {
+  const value = reportStore.current;
+  return value && value.sessionId === interviewId.value ? value.status : null;
+});
+const reportIsGenerating = computed(
+  () => reportStatus.value === "PENDING" || reportStatus.value === "GENERATING",
+);
 
 const currentItem = computed(() => {
   const value = detail.value;
@@ -184,7 +199,11 @@ async function skipQuestion(): Promise<void> {
   if (store.streaming || store.acting || detail.value?.busy) {
     return;
   }
-  if (!window.confirm("确定跳过当前这题吗？\n该题会标记为未完整评估，并直接进入下一题。")) {
+  if (!(await confirmDialog.open({
+    title: "跳过当前这题？",
+    message: "该题会标记为未完整评估，并直接进入下一题。",
+    confirmText: "跳过",
+  }))) {
     return;
   }
   localError.value = "";
@@ -195,7 +214,11 @@ async function finishInterview(): Promise<void> {
   if (store.streaming || store.acting || detail.value?.busy) {
     return;
   }
-  if (!window.confirm("确定结束本次模拟面试吗？\n结束后将进入报告生成阶段（报告功能开发中，当前展示加载占位）。")) {
+  if (!(await confirmDialog.open({
+    title: "结束本次模拟面试？",
+    message: "结束后系统会异步生成分析报告，可以稍后回到「报告分析」查看。",
+    confirmText: "结束面试",
+  }))) {
     return;
   }
   localError.value = "";
@@ -208,9 +231,12 @@ async function deleteInterview(): Promise<void> {
   if (!value) {
     return;
   }
-  const confirmed = window.confirm(
-    "确定删除这场面试记录吗？\n删除后不可恢复，本场对话与评估数据会一并清除。\n（报告功能尚未上线，这里保存的是面试原始记录。）",
-  );
+  const confirmed = await confirmDialog.open({
+    title: "删除这场面试记录？",
+    message: "删除后不可恢复，本场对话、评估数据与已生成的报告会一并清除。",
+    confirmText: "删除",
+    danger: true,
+  });
   if (!confirmed) {
     return;
   }
@@ -248,6 +274,15 @@ async function retryTurn(clientMessageId: string | null): Promise<void> {
   await store.retryTurn(clientMessageId);
 }
 
+watch(
+  () => isEnded.value,
+  async (ended) => {
+    if (ended) {
+      await loadReportStatus();
+    }
+  },
+);
+
 onMounted(async () => {
   clockTimer = window.setInterval(() => {
     nowTick.value = Date.now();
@@ -257,10 +292,32 @@ onMounted(async () => {
     return;
   }
   await store.loadOne(interviewId.value);
+  if (isEnded.value) {
+    await loadReportStatus();
+  }
 });
+
+/** 读取本场面试的报告状态；报告未生成时后端会补建任务。 */
+async function loadReportStatus(): Promise<void> {
+  await reportStore.loadOne(interviewId.value, true);
+  if (reportIsGenerating.value && reportPollTimer === null) {
+    reportPollTimer = window.setTimeout(() => {
+      reportPollTimer = null;
+      void loadReportStatus();
+    }, 2500);
+  }
+}
+
+function stopReportPoll(): void {
+  if (reportPollTimer !== null) {
+    window.clearTimeout(reportPollTimer);
+    reportPollTimer = null;
+  }
+}
 
 onBeforeUnmount(() => {
   stopPlanPoll();
+  stopReportPoll();
   if (clockTimer !== null) {
     window.clearInterval(clockTimer);
     clockTimer = null;
@@ -552,20 +609,22 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="report-loading" role="status" aria-live="polite">
-            <span class="spinner" aria-hidden="true"></span>
+            <span v-if="reportIsGenerating" class="spinner" aria-hidden="true"></span>
             <div class="report-copy">
-              <strong>正在生成面试分析报告…</strong>
+              <strong>{{ reportStatusText(reportStatus) }}</strong>
               <p class="muted">
-                报告分析是待办功能，目前先用加载动画占位；本次对话和评估数据已经保存。
-                报告与删除互不影响，随时可以删除这条记录。
+                {{ reportStatusHint(reportStatus) }}
               </p>
-              <div class="report-progress" aria-hidden="true"><span></span></div>
+              <div v-if="reportIsGenerating" class="report-progress" aria-hidden="true"><span></span></div>
             </div>
           </div>
 
           <div class="row">
             <RouterLink class="btn" :to="{ name: 'interviews' }">返回面试列表</RouterLink>
-            <RouterLink class="btn" :to="{ name: 'reports' }">查看报告（待上线）</RouterLink>
+            <RouterLink class="btn btn-primary" :to="{ name: 'report-detail', params: { id: detail.id } }">
+              查看分析报告
+            </RouterLink>
+            <RouterLink class="btn" :to="{ name: 'reports' }">全部报告</RouterLink>
             <button
               class="btn btn-danger"
               type="button"
