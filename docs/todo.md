@@ -60,7 +60,7 @@
 | A-08 | 个人模型接入（多供应商） | P0 | 个人中心卡片墙（7 个预置 + 自定义）、AES-GCM 加密保存 Key、配置增删改查/测试连接/设默认；5 个 `/api/v1/ai-providers` 接口 | ✅ 前后端初版（Mock + H2 测试通过） |
 | A-09 | 用户级模型路由 | P0 | `AiClientRouter` 优先级 mock > 用户默认配置 > 应用级可选回落；`UserAiClientFactory` 按配置 id + updated_at 缓存 ChatClient | ✅ 初版 |
 | A-10 | 全站调用点切换到用户路由 | P0 | 简历解析、面试 Agent、报告 Agent 改用 Router；简历解析/创建面试/重试报告入口加 `requireConfigured` 409 引导 | ✅ |
-| A-11 | 个人模型接入手动验收 | P0 | 真实 MySQL 执行 V7、配置 `AI_CONFIG_MASTER_KEY`，浏览器验证卡片墙/弹窗/删除顺延，真实供应商验证测试连接与 `model_call` | ⬜ |
+| A-11 | 个人模型接入手动验收 | P0 | 迁移已落地；配置 `AI_CONFIG_MASTER_KEY`，浏览器验证卡片墙/弹窗/删除顺延，真实供应商验证测试连接与 `model_call` | ⬜ |
 | A-12 | 多供应商真实模型兼容性 | P1 | 预置 Base URL、模型名示例与 maxTokens 上限需真实调用确认；未验证供应商流式输出与错误脱敏 | ⬜ |
 
 ## 4. 模拟面试
@@ -112,7 +112,7 @@
 | K-08 | 评估 v2 逐点命中 | P0 | interview.eval.v2 rubricHits（point/hit/quote），服务端白名单+引文校验写 hit/missed 两列；Mock 同步 | ✅ 编译通过，待手动验证 |
 | K-06 | 掌握度与证据后端 | P0 | V10 `report_knowledge_assessment`/`user_knowledge_mastery`；报告成功事件 → 单场证据 → 掌握度重算（单场≤初步掌握、≥2 场才已掌握、FAIL 降一级）；删除面试级联重算；`GET /review/overview`、`GET /review/nodes/{id}`；报告详情 knowledge 区块 | ✅ 编译通过，待手动验证 |
 | K-09 | 复习页前端 + 报告知识区块 | P0 | 执行计划 4.2：知识复习页（覆盖度+风险）、报告详情「知识掌握情况」区块 | ✅ typecheck 通过，待手动验证 |
-| K-07 | 知识树手动验收 | P0 | 重启后端执行 V8，专业知识页确认 12 模块 100 知识点与核心要点 | ⬜ |
+| K-07 | 知识树手动验收 | P0 | 表结构与种子已在真实 MySQL 落地；浏览器打开专业知识页，确认 12 模块 100 知识点与核心要点正常展示 | ⬜ |
 
 ## 7. 工程化
 
@@ -124,7 +124,7 @@
 | E-04 | Dockerfile 与部署文档 | P1 | 后端镜像、前端构建、Compose 全栈、Nginx 反代 + HTTPS | ⬜ |
 | E-05 | README 演示材料 | P1 | 截图与架构图已嵌入 README；演示视频待补 | 🟡 部分完成 |
 | E-06 | Redis 版本升级 | P2 | 本机 3.2.100 已停止维护，Linux 部署建议 7.x/8.x 并开启密码 | ⬜ |
-| E-07 | MySQL 8.4 正式验证 | P2 | 目前只在临时 MySQL 8.0.29 上验证过迁移与业务流程；V8–V10 尚未在真实 MySQL 执行 | ⬜ |
+| E-07 | MySQL 8.4 正式验证 | P2 | 目前只在本机 MySQL 8.0 上跑通迁移与业务流程；8.4 版本兼容性未验证 | ⬜ |
 | E-08 | 移除测试用 H2 依赖 | P2 | 自动化测试仍用 H2 内存库，测试覆盖依赖真实 MySQL 特性后需替换 | ⬜ |
 | E-09 | 核心模块补测试 | P0 | review/skilltree 0 测试；interview、report 测试覆盖偏低；补状态机流转、报告聚合、掌握度重算与删除级联用例 | ⬜ |
 | E-10 | 拆分臃肿类与大型视图 | P1 | `InterviewService` 1105 行按状态机/评估校验/SSE/落库拆分；`InterviewDetailView`、`ProfileView` 拆子组件 | ⬜ |
