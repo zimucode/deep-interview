@@ -3,6 +3,7 @@
 <p align="center">可自托管的开源 AI 模拟面试系统，面向程序员，首版聚焦 Java 后端文字面试。</p>
 
 <p align="center">
+  <a href="https://github.com/zimucode/deep-interview/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/zimucode/deep-interview/actions/workflows/ci.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/License-Apache--2.0-blue.svg"></a>
   <img alt="Java 17" src="https://img.shields.io/badge/Java-17-007396?logo=openjdk&logoColor=white">
   <img alt="Spring Boot 4.1" src="https://img.shields.io/badge/Spring%20Boot-4.1-6DB33F?logo=springboot&logoColor=white">

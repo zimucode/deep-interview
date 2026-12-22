@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { RouterLink, useRoute, useRouter } from "vue-router";
+import { computed, onBeforeUnmount, onMounted, watch } from "vue";
+import { RouterLink, useRoute } from "vue-router";
 
 import { useReportStore } from "@/stores/reports";
 import { formatDateTime, formatElapsed, interviewEndReasonText } from "@/utils/interview";
@@ -9,7 +9,6 @@ import { assessmentOutcomeText, assessmentOutcomeTone, hitRateText } from "@/uti
 
 const store = useReportStore();
 const route = useRoute();
-const router = useRouter();
 
 let pollTimer: number | null = null;
 
@@ -62,10 +61,6 @@ onBeforeUnmount(stopPoll);
 async function retry(): Promise<void> {
   await store.retry(sessionId.value);
   schedulePoll();
-}
-
-function goBack(): void {
-  void router.push({ name: "reports" });
 }
 </script>
 
