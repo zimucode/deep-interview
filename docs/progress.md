@@ -1,7 +1,7 @@
 # DeepInterview 开发进度
 
-> 更新时间：2026-12-17  
-> 当前阶段：v0.1 开发中——用户中心、我的简历已完成；模拟面试与报告分析初版已实现；个人模型接入（多供应商）初版已实现，等待真实环境/浏览器手动验证与后续知识树。
+> 更新时间：2026-12-22  
+> 当前阶段：v0.1 功能初版完成——用户中心、我的简历、模拟面试、报告分析、个人模型接入、知识树与掌握度联动均已实现；Git 已提交并推送，GitHub Actions CI 绿；待真实 MySQL + Redis + 真实模型端到端手动验收，部署与 PDF 导出待做。
 > 待办事项统一维护在 [todo.md](todo.md)。
 
 ## 1. 总体进度
@@ -20,8 +20,8 @@
 | 报告分析 | 🟡 初版 + 聚合路径 | 后端：逐题分析 → 汇总的持久任务、服务端证据校验、`report`/`report_job`/`report_job_step` 三表、报告接口与补偿扫描；**评估全部为 v2 时走聚合路径：`EvaluationAggregator` 纯 Java 聚合命中/漏报/证据 → 批量表达 1 次 → 汇总 1 次（`question-batch` 步骤缓存），v1 回退旧逐题路径**；报告成功后生成知识证据并重算掌握度；详情含 knowledge 区块。前端：报告历史页 + 详情页（文字描述版）。**未在真实 MySQL + 真实模型下验证；PDF 导出待做** |
 | AI 模型接入 | ✅ 已接入简历解析、面试计划/评估/面试官 | `AiClient` 增加 `stream`；`MockAiClient` 按 purpose 返回模拟面试 JSON/文本；DeepSeek-Flash（MiniMax）简历解析真实调用已跑通；`model_call` 记录用量 |
 | 个人模型接入（多供应商） | 🟡 初版已实现 | 个人中心供应商卡片墙（7 个预置 + 自定义）、AES-GCM 加密入库、5 个接口、`AiClientRouter` 全站路由、入口前置校验（简历解析/创建面试/计划重试/开始面试/报告补建与重试）；Mock + H2 自动化通过，未在真实 MySQL / 真实模型下验证 |
-| 知识（专业知识 + 知识复习合并页） | 🟡 前后端初版 | V8 `skill_tree`/`knowledge_node` + 内置 Java 后端树（12 模块 100 知识点）；`GET /skill-trees`、`GET /skill-trees/{id}`；V10 掌握度两表 + 证据/掌握度服务 + 复习接口（`/review/overview`、`/review/nodes/{id}`）。前端合并为单页 `/knowledge`（导航「专业知识」，与其他导航项统一为四个字）：知识地图视图（模块侧边栏 + 节点浏览）/ 掌握度复习视图（覆盖度统计 + 模块卡片网格，节点按风险排序）切换；统一节点弹窗（别名 + 动态字段 + 掌握度 + 证据来源跳报告）；旧 `/review` 重定向到 `/knowledge?tab=review`；typecheck 通过；**待真实环境手动验证**；AI 生成自定义树待做 |
-| Git / CI / 部署 | ⬜ 未开始 | 尚未 `git init`，无 GitHub Actions、Docker 镜像、线上部署 |
+| 知识（专业知识 + 知识复习合并页） | ✅ 前后端初版 | V8 `skill_tree`/`knowledge_node` + 内置 Java 后端树（12 模块 100 知识点）；`GET /skill-trees`、`GET /skill-trees/{id}`；V10 掌握度两表 + 证据/掌握度服务 + 复习接口（`/review/overview`、`/review/nodes/{id}`）。前端合并为单页 `/knowledge`（导航「专业知识」，与其他导航项统一为四个字）：知识地图视图（模块侧边栏 + 节点浏览）/ 掌握度复习视图（覆盖度统计 + 模块卡片网格，节点按风险排序）切换；统一节点弹窗（别名 + 动态字段 + 掌握度 + 证据来源跳报告）；旧 `/review` 重定向到 `/knowledge?tab=review`；**待真实环境手动验证**；AI 生成自定义树待做 |
+| Git / CI / 部署 | 🟡 仓库与 CI 已完成 | 已 `git init` 并推送到 GitHub（`zimucode/deep-interview`）；GitHub Actions CI 绿（后端 `mvn test`，前端 lint / typecheck / build）；README、架构图与界面截图已就绪；Docker 镜像、线上部署、HTTPS 待做 |
 
 ## 2. 当前可运行的功能
 
@@ -69,6 +69,10 @@
 | DELETE | `/api/v1/ai-providers/{provider}` | ✅ | 删除配置；删除默认时自动把最近更新的一条顺延为默认 |
 | POST | `/api/v1/ai-providers/{provider}/test` | ✅ | 探活调用（`CONFIG_TEST`，system「回复 ok」，maxTokens=8）并写 `model_call`；成功 `CONNECTED`、失败 `FAILED` 并返回脱敏摘要 |
 | POST | `/api/v1/ai-providers/{provider}/activate` | ✅ | 事务内锁用户行并清空本人其他默认后设为默认 |
+| GET | `/api/v1/skill-trees` | ✅ | 可用知识树列表（方向、层级、名称、来源、状态） |
+| GET | `/api/v1/skill-trees/{id}` | ✅ | 知识树详情：节点树（层级、编码、别名、动态字段、排序） |
+| GET | `/api/v1/review/overview` | ✅ | 掌握度复习总览：覆盖度统计、按模块聚合的节点掌握度与风险排序 |
+| GET | `/api/v1/review/nodes/{nodeId}` | ✅ | 单个知识点的掌握度、证据来源（关联报告/面试）与历史记录 |
 
 ### 2.2 已实现的业务规则
 
@@ -101,24 +105,26 @@
 | 页面 | 状态 | 说明 |
 |---|---|---|
 | 登录 / 注册页 `/login` | ✅ | 邮箱 + 密码表单，支持登录与注册切换、错误提示 |
-| 总览页 `/` | ✅ 基础 | 已登录首页，四个模块入口卡片 |
+| 总览页 `/` | ✅ 已重设计 | 大字标题 + 当前状态面板（已完成面试数、知识覆盖度分段条）+ 四格数据条 + 编号工作流索引（01~05），数据实时来自 interviews/reports/resumes/review 四个 store |
 | 用户中心 `/profile` | ✅ 已完成 | 头像预览/上传/替换/恢复默认、显示名与简介编辑、账号信息；**模型接入卡片墙**（7 个预置 + 自定义、添加/编辑弹窗、状态与默认徽标、测试/设为默认/删除、Key 不回显） |
 | 我的简历 `/resumes` | ✅ 已完成 | 列表 + 上传（文件/粘贴文本）+ 状态标签 + 用量（已用/上限）+ 删除 + 复制新版本；到达上限时禁用上传/复制并提示 |
 | 简历详情 `/resumes/:id` | ✅ 已完成 | 左原文右结构化表单，章节面板，**AI 解析按钮 + 解析中状态轮询**，所有版本均可编辑；可用版本显示「保存修改」，草稿版本显示「保存草稿 / 确认保存」 |
 | 模拟面试 `/interviews` | ✅ 初版 | 方向/难度/READY 简历选择、题量与配比预览、面试记录列表（进行中/已结束）；创建接口后进入详情页 |
 | 模拟面试 `/interviews/:id` | ✅ 初版 | 计划生成中轮询、计划预览与开始、文字面试室（SSE 流式、已用时、提示/跳过/结束、重试）、结束后报告生成占位加载动画 |
-| 报告分析 `/reports` | 🟡 占位页 | 展示引导文案，接口未实现 |
+| 报告分析 `/reports` | ✅ 初版 | 报告历史列表（状态、完整性、可重试）+ 详情页（整体摘要、技术四维、职业行为观察、逐题分析、改进项、证据引用、知识掌握情况区块） |
+| 专业知识 `/knowledge` | ✅ 初版 | 知识地图 / 掌握度复习双视图切换；统一节点弹窗；旧 `/review` 重定向到 `/knowledge?tab=review` |
 
 - 路由守卫：未登录访问受保护页面跳转 `/login`，登录后回到原来要访问的页面；
-- 页面顶部导航：总览 / 我的简历 / 模拟面试 / 报告分析 / 个人资料 + 当前用户 + 退出登录；
+- 页面顶部导航：总览 / 我的简历 / 模拟面试 / 报告分析 / 专业知识 / 个人资料 + 当前用户 + 退出登录；
+- 全站确认弹窗：11 处 `window.confirm` 已替换为统一组件（`stores/confirmDialog.ts` 单例 + `ConfirmDialog.vue`，遮罩模糊、淡入上浮、Esc/Enter 快捷键、危险操作红色确认按钮）；
 - 无自定义头像时显示显示名/邮箱首字符的圆形占位；顶部头像与用户中心同步更新。
 - 头像存储目录由 `APP_STORAGE_DIR` 配置，默认 `uploads/`；文件元数据记录在 `stored_file`，`app_user.avatar_file_key` 指向当前头像键。
 
 ### 2.4 数据与 Redis
 
 - `app_user` 表：`id`、`email`（唯一）、`password_hash`、`display_name`、`bio`、`avatar_file_key`、时间字段；
-- Flyway 脚本：`V1__create_app_user.sql` 至 `V7__add_user_ai_provider.sql`（V6 新增 `report_job_step`；V7 新增 `user_ai_provider`）；
-- MySQL 建库建表脚本位于 `sql/init.sql`；Flyway 迁移脚本为 `V1__create_app_user.sql`、`V2__create_core_tables.sql`；运行环境统一使用 MySQL（自动化测试仍使用 H2 内存库，仅限测试）；
+- Flyway 脚本：`V1__create_app_user.sql` 至 `V10__add_knowledge_mastery.sql`（V5 归档字段；V6 `report_job_step`；V7 `user_ai_provider`；V8 知识树两表；V9 面试—知识节点绑定；V10 报告知识证据与用户掌握度）；
+- MySQL 建库建表脚本位于 `sql/init.sql`；自动化测试使用 H2 内存库（测试脚本已改为可重复执行：外键随建表声明、种子数据「不存在才插入」）；
 - 登录 Session 存 Redis：默认 `127.0.0.1:6379`，键前缀 `deepinterview:session:`，Session 超时 12 小时；
 - 通用缓存使用 Redis：前缀 `deepinterview:cache:`，默认 TTL 30 分钟（目前尚无具体 `@Cacheable` 业务缓存）。
 - 面试活动态 Redis 键：`deepinterview:interview:session:{id}`（JSON，TTL 24h）、`deepinterview:interview:user:{userId}:active`（Set）、`deepinterview:interview:session-seq`（会话 id 分配）；结束后归档并从 Redis 删除。
@@ -142,6 +148,8 @@
 
 ### 4.1 已通过
 
+- **2026-12-22 全量回归（提交前检查）**：后端 `./mvnw test` **87 个用例，0 失败，0 错误，1 skipped**（`SpringAiClientLiveTest` 未设置 `AI_API_KEY` 时跳过）；前端 `pnpm lint` / `pnpm typecheck` / `pnpm build` 全部通过；GitHub Actions CI 两次任务（后端 JDK 17、前端 Node 24 + pnpm）均绿色。
+- 本次修复：测试库脚本原先在共享命名内存库上被每个上下文重复执行，种子 `INSERT` 与末尾 `ALTER TABLE ADD CONSTRAINT` 会第二次冲突导致 47 个 ApplicationContext 加载失败；已改为种子幂等插入、外键随建表语句内联。
 - 后端 `.\mvnw.cmd test`（2026-12-17，个人模型接入交付后）：**87 个测试，0 失败，1 skipped**（`SpringAiClientLiveTest` 在未设置 `AI_API_KEY` 环境变量时跳过）；本轮新增个人模型接入 17 个用例，覆盖：
   - 加密解密往返、错误主密钥/损坏密文解密失败、缺失或非法主密钥提示且不泄露 Key；
   - upsert 留空 Key 沿用旧密文、保存后状态重置 `UNVERIFIED`、Mock 测试连接写 `CONFIG_TEST` 的 `model_call`；
@@ -151,7 +159,7 @@
   - real 模式缺少 `AI_CONFIG_MASTER_KEY` 时保存与测试连接返回 503 ProblemDetail；
   - 无个人配置且无应用级 Key 时，简历解析、创建面试、手动重试报告三个入口都返回 409 引导，且不启动任务。
   - 其他既有测试（用户、简历、面试、报告等）继续全绿。
-- 前端 `pnpm typecheck`（`vue-tsc --build`）通过（Exit 0）；未跑 `pnpm lint` / `pnpm build`。
+- 前端 `pnpm lint` / `pnpm typecheck` / `pnpm build`（2026-12-22）全部通过；此前 `pnpm typecheck`（`vue-tsc --build`）通过。
 - 个人模型接入使用 H2 + Mock AI 验证；没有在浏览器手动点击卡片墙，也没有连接任何真实供应商进行探活。
 - 此前验证记录（保留）：后端 63/70 测试阶段、真实 MySQL 8.0.29 上的简历与面试初版验证见下方各条。
   - Spring 上下文启动、Redis CacheManager 生效；
@@ -216,6 +224,7 @@
 - **报告分析初版尚未在真实环境验证**：V6 迁移（`report_job_step`）未在真实 MySQL 执行；报告的逐题分析与汇总只跑过 Mock AI；真实模型下的证据校验命中率、报告质量、生成耗时都未实测；PDF 导出未实现。
 - 报告生成任务的「领取租约」只做了进程内判断（`status=PENDING` 原子更新 + 版本号），未做多实例压力验证；`SKIP LOCKED` 尚未使用（H2 测试环境不验证真行锁）。
 - **个人模型接入 1.1 尚未真实验证**：`V7__add_user_ai_provider.sql` 未在真实 MySQL 执行；`AiClientRouter` / `UserAiClientFactory` 构造出的真实 ChatClient 未对任何真实供应商发起过请求；各供应商的 `max_tokens` 上限、模型名示例、Base URL 兼容性待实测；卡片墙和弹窗未在浏览器手动验证。
+- **知识树与掌握度链路尚未真实验证**：V8（知识树）、V9（面试绑定节点）、V10（证据与掌握度）未在真实 MySQL 执行；真实模型下报告生成的知识证据落库、掌握度两档规则（单场≤初步掌握、≥2 场才已掌握）、复习总览与节点详情均只在 Mock + H2 下验证过；专业知识页与复习视图未在浏览器手动验证。
 - 本轮在 Mock 模式下验证测试连接（`model_call` 的 provider/model 为 mock-model）；未验证真实模型的 `CONNECTED/FAILED` 状态转换，也未验证应用级 Key 兜底的真实调用。
 
 ## 5. 已知问题与技术债
@@ -234,9 +243,9 @@
 12. **`model_call.estimated_cost` 只是粗估**：按每 token 固定单价 0.000002 计算，不是真实计费；真实单价变化需调整。
 13. **真实模型未做限流**：每个用户每分钟调用次数限制尚未实现（`A-05`）。
 14. **提示中不包含邮箱验证码/找回密码**：注册不验证邮箱真实性；后续需要接入 SMTP（或第三方邮件服务）。
-15. **未初始化 Git 仓库**：`.gitignore` 已准备，但还没有 `git init`、提交记录、远程仓库、CI。
-16. **文档图示需同步**：`docs/diagrams/` 中登录时序图和总体架构图仍是旧的 GitHub OAuth 版本，需在后续更新为邮箱登录 + Redis Session 版本。
-17. **README 的演示材料尚未准备**：截图、演示视频、部署文档等还没有做。
+15. **Git 仓库与 CI 已就绪**：代码已提交并推送到 GitHub（`zimucode/deep-interview`），GitHub Actions 在 push/PR 时跑后端测试与前端 lint/typecheck/build；后续新增功能需要同步补测试，保持 CI 绿色。
+16. **文档图示需同步**：`docs/diagrams/` 中登录时序图和总体架构图仍是旧的 GitHub OAuth 版本，需在后续更新为邮箱登录 + Redis Session 版本；新的六层架构总览见 `docs/diagrams/architecture-overview.png`。
+17. **README 演示材料已准备**：README 已重写，含功能说明、7 张界面截图（`docs/images/`）、架构图、快速开始、配置与测试说明；演示视频仍待补。
 18. **模拟面试为前后端初版**：浏览器页面、真实模型、Redis 活动态未实测；`POST /interviews/{id}/plan` 失败重试、计划生成失败分支、SSE 断线恢复尚无自动化用例；`maxModelCalls`/`maxTokens` 只写入 budget 并记录调用，尚未在超限时强制收尾。
 19. **requirements.md / system-design.md 的时间预算旧条款未同步**：当前实现按《interview-development-plan.md》的按大纲流程（无时间上限）；文档里的 15/30/45 时长表、WRAPPING_UP/TIME_UP、按时间预算逻辑已过时，需同步修订。
 20. **V5 迁移尚未在真实 MySQL 上执行**：测试库已补面试四张表；部署升级时会自动跑 V5（含删除 model_call.session_id 外键）。
@@ -246,16 +255,19 @@
 24. **用户级模型客户端是进程内缓存**：`UserAiClientFactory` 按 `配置 id + updated_at` 缓存；多实例部署时各实例会在下次调用按最新配置重建，旧客户端由本进程清理。真实供应商的流式输出、超时与错误脱敏待实测。
 25. **应用级模型回落仅作开发兜底**：应用级 Key 只来自环境变量；`AI_MODE=real` 且既无个人默认配置也无应用级 Key 时，简历解析、创建面试、手动重试报告等入口返回 409 引导（非静默失败）。Mock 模式始终放行。
 26. **个人模型配置只支持每个供应商一条（含 CUSTOM）**：同一供应商再次保存是覆盖编辑，不支持保存多个端点；删除即删除加密 Key，需重新填写。
+27. **新模块测试覆盖不足**：review / skilltree 模块 0 测试；interview 37 个主代码文件仅 2 个测试文件，report 35 个仅 3 个；状态机流转、报告聚合、掌握度重算等核心路径主要靠 Mock + 手动验证。
+28. **`InterviewService` 偏臃肿**：1105 行、56 个方法，同时承担状态机、SSE 推送、模型调用与重试、评估校验、归档落库与 DTO 转换；前端 `InterviewDetailView.vue`（1255 行）、`ProfileView.vue`（1075 行）同样偏大，建议后续拆分。
+29. **并发锁仅为 JVM 内锁**：`InterviewService` 用 `synchronized(locks.get(id))` 做单场面试互斥，多实例共用 Redis 时不跨节点；`locks` Map 只增不删。当前按单实例自托管使用，部署多实例前需改分布式锁或在文档中明确限制。
+30. **测试库共享内存状态**：H2 命名内存库 + `DB_CLOSE_DELAY=-1`，各测试上下文共享数据；脚本已做到可重复执行，但仍存在用例顺序依赖的隐患，更稳的做法是每个上下文独立建库。
 
 ## 6. 下一步计划（建议顺序）
 
-1. **个人模型接入手动验收（本轮优先）**：在真实 MySQL 执行 V7、配置 `AI_CONFIG_MASTER_KEY`，逐页验证卡片墙/弹窗/删除顺延；用一个真实供应商验证测试连接与模型调用记录；
-2. **模拟面试前端手动验收与修正**：按 `docs/interview-development-plan.md` §14.2 在浏览器验证配置/计划/面试室/报告占位/恢复；
-3. **模拟面试真实验证与补强**：真实 MySQL+Redis+V5、真实模型计划/评估/发言、SSE 断线恢复、计划失败重试、模型调用/token 安全上限；
-4. **报告分析真实验证与质量校准**：真实 MySQL 上跑 V6、真实模型下的证据校验命中率与报告质量、用虚构样本校准 Prompt；
+1. **真实环境端到端验收（本轮优先）**：真实 MySQL 执行 V1–V10 迁移、启动 Redis，接入真实供应商，浏览器走通「简历 → 选树面试 → 报告 → 专业知识/复习掌握度」全链路；
+2. **补核心路径测试**：面试状态机流转、报告聚合路径、掌握度重算与删除级联；CI 保持绿色；
+3. **模拟面试真实验证与补强**：真实 Redis 活动态、SSE 断线恢复、计划失败重试、模型调用/token 安全上限；
+4. **报告分析质量校准**：真实模型下证据校验命中率与报告质量，用虚构样本校准 Prompt；
 5. **报告导出 PDF**：复用 `ReportContent` 结构，用已有 PDFBox 生成可下载的 PDF 版本；
-6. **AI 编排层补齐**：限流、`PARSING` 状态超时恢复；
-7. **工程化**：`git init` 与首次提交、GitHub Actions、Docker 镜像、线上部署与 HTTPS、更新文档图示与演示材料。
+6. **代码拆分与工程化**：拆分 `InterviewService` 与两个大型前端视图；Dockerfile、Compose 全栈、Nginx 反代 + HTTPS；Redis 升级到 7.x/8.x；更新旧版时序/架构图示。
 
 ## 7. 启动方式速查
 

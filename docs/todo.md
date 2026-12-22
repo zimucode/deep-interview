@@ -1,6 +1,6 @@
 # DeepInterview TODO
 
-> 更新时间：2026-12-17
+> 更新时间：2026-12-22
 > 本文件记录待办事项，按模块分组。每项标注优先级（P0 必做 / P1 应该做 / P2 可以延后）与所属阶段。
 > 进度总览见 [progress.md](progress.md)，需求见 [requirements.md](requirements.md)，设计见 [system-design.md](system-design.md)。
 
@@ -118,11 +118,14 @@
 
 | # | 事项 | 优先级 | 说明 | 状态 |
 |---|---|---|---|---|
-| E-01 | `git init` 与首次提交 | P0 | `.gitignore` 已就绪，尚未初始化仓库 | ⬜ |
-| E-02 | 文档图示同步 | P1 | `docs/diagrams/` 仍是旧 GitHub OAuth 版本，需更新为邮箱登录 + Redis Session | ⬜ |
-| E-03 | GitHub Actions CI | P1 | 后端测试 + 前端 lint/typecheck/build | ⬜ |
+| E-01 | `git init` 与首次提交 | P0 | 已提交并推送到 GitHub（`zimucode/deep-interview`） | ✅ |
+| E-02 | 文档图示同步 | P1 | `docs/diagrams/` 仍是旧 GitHub OAuth 版本，需更新为邮箱登录 + Redis Session；六层架构总览图已就绪 | ⬜ |
+| E-03 | GitHub Actions CI | P1 | 后端 `mvn test` + 前端 lint/typecheck/build，push/PR 触发；已上线并绿色 | ✅ |
 | E-04 | Dockerfile 与部署文档 | P1 | 后端镜像、前端构建、Compose 全栈、Nginx 反代 + HTTPS | ⬜ |
-| E-05 | README 演示材料 | P1 | 截图、演示视频 | ⬜ |
+| E-05 | README 演示材料 | P1 | 截图与架构图已嵌入 README；演示视频待补 | 🟡 部分完成 |
 | E-06 | Redis 版本升级 | P2 | 本机 3.2.100 已停止维护，Linux 部署建议 7.x/8.x 并开启密码 | ⬜ |
-| E-07 | MySQL 8.4 正式验证 | P2 | 目前只在临时 MySQL 8.0.29 上验证过迁移与业务流程 | ⬜ |
+| E-07 | MySQL 8.4 正式验证 | P2 | 目前只在临时 MySQL 8.0.29 上验证过迁移与业务流程；V8–V10 尚未在真实 MySQL 执行 | ⬜ |
 | E-08 | 移除测试用 H2 依赖 | P2 | 自动化测试仍用 H2 内存库，测试覆盖依赖真实 MySQL 特性后需替换 | ⬜ |
+| E-09 | 核心模块补测试 | P0 | review/skilltree 0 测试；interview、report 测试覆盖偏低；补状态机流转、报告聚合、掌握度重算与删除级联用例 | ⬜ |
+| E-10 | 拆分臃肿类与大型视图 | P1 | `InterviewService` 1105 行按状态机/评估校验/SSE/落库拆分；`InterviewDetailView`、`ProfileView` 拆子组件 | ⬜ |
+| E-11 | 并发锁与部署形态说明 | P1 | 当前 `synchronized` 为 JVM 内锁，多实例需改 Redis 分布式锁；单实例部署需在文档明确限制 | ⬜ |
